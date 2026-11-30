@@ -359,9 +359,14 @@ case class SnowHouseSubConfig(
   totalNumBusHosts: Int=2,
   optCacheBusSrcWidth: Option[Int]=None,
   //--------
+  optDataWidthAtLeast64: Boolean=false
 ) {
   val mainDataWidth = (
-    64.max(shRegFileCfg.mainWidth)
+    if (optDataWidthAtLeast64) (
+      64.max(shRegFileCfg.mainWidth)
+    ) else (
+      shRegFileCfg.mainWidth
+    )
   )
 
   val mainAddrWidth = (

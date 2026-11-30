@@ -4127,12 +4127,12 @@ case class SnowHouseRiscv32WithDuplDualRam(
   val io = SnowHouseRiscv32WithDuplDualRamIo(cfg=cfg)
 
   val cpu = SnowHouseRiscv32WithoutRam(cfg=cfg)
-  //val program = SnowHouseRam32InitFromBin(
-  //  filename=cfg.programStr
-  //)
-  val program = SnowHouseRam64InitFromBin(
+  val program = SnowHouseRam32InitFromBin(
     filename=cfg.programStr
   )
+  //val program = SnowHouseRam64InitFromBin(
+  //  filename=cfg.programStr
+  //)
 
   val myMemDepth = 0x4000
   val myMemInitBigInt = {
@@ -4283,9 +4283,12 @@ case class SnowHouseRiscv32WithSharedRam(
   val io = SnowHouseRiscv32WithSharedRamIo(cfg=cfg)
 
   val cpu = SnowHouseRiscv32WithoutRam(cfg=cfg)
-  val program = SnowHouseRam64InitFromBin(
+  val program = SnowHouseRam32InitFromBin(
     filename=cfg.programStr
   )
+  //val program = SnowHouseRam64InitFromBin(
+  //  filename=cfg.programStr
+  //)
 
   val myMemDepth = 0x4000
   val myMemInitBigInt = {
