@@ -2438,8 +2438,8 @@ private[libsnowhouse] case class SnowHouseForFmax(
       //  }
       //} else { // if (!cfg.optScoreboard)
         if (idx == 0) {
-          //myPostExPreWbStmVec(idx) <-< psEx.io.down
-          myPostExPreWbStmVec(idx) << psEx.io.down
+          myPostExPreWbStmVec(idx) <-< psEx.io.down
+          //myPostExPreWbStmVec(idx) << psEx.io.down
         } //else 
         //if (idx + 1 == myPostExPreWbStmVec.size) {
         //  psWb.io.up <-< myPostExPreWbStmVec(idx)
@@ -2464,20 +2464,20 @@ private[libsnowhouse] case class SnowHouseForFmax(
 
     //item.io.wrPulse <-< psWb.io.commitEtc.myRegFileWrPulse
     item.io.wrPulse.addr := (
-      //RegNext(
+      RegNext(
         psWb.io.commitEtc.myRegFileWrPulse.addr
-      //)
+      )
     )
     item.io.wrPulse.data := (
-      //RegNext(
+      RegNext(
         psWb.io.commitEtc.myRegFileWrPulse.data(0)
-      //)
+      )
     )
     item.io.wrPulse.valid := (
-      //RegNext(
-        psWb.io.commitEtc.myRegFileWrPulse.fire//,
-      //  init=False
-      //)
+      RegNext(
+        psWb.io.commitEtc.myRegFileWrPulse.fire,
+        init=False
+      )
     )
 
     //item.io.wrPulse << psWb.io.commitEtc.myRegFileWrPulse
@@ -2492,22 +2492,22 @@ private[libsnowhouse] case class SnowHouseForFmax(
   //  psWb.io.commit.myRegFileWrPulsePayload
   //)
   if (cfg.optScoreboard) {
-    //psPreFwd.io.myRegFileWrPulse <-< (
-    //  //psWb.io.commitEtc.myScoreboardFwdRegFileWrPulse
-    //  psWb.io.commitEtc.myRegFileWrPulse
-    //)
-    //psEx.io.myRegFileWrPulse <-< (
-    //  //psWb.io.commitEtc.myScoreboardFwdRegFileWrPulse
-    //  psWb.io.commitEtc.myRegFileWrPulse
-    //)
-    psPreFwd.io.myRegFileWrPulse << (
+    psPreFwd.io.myRegFileWrPulse <-< (
       //psWb.io.commitEtc.myScoreboardFwdRegFileWrPulse
       psWb.io.commitEtc.myRegFileWrPulse
     )
-    psEx.io.myRegFileWrPulse << (
+    psEx.io.myRegFileWrPulse <-< (
       //psWb.io.commitEtc.myScoreboardFwdRegFileWrPulse
       psWb.io.commitEtc.myRegFileWrPulse
     )
+    //psPreFwd.io.myRegFileWrPulse << (
+    //  //psWb.io.commitEtc.myScoreboardFwdRegFileWrPulse
+    //  psWb.io.commitEtc.myRegFileWrPulse
+    //)
+    //psEx.io.myRegFileWrPulse << (
+    //  //psWb.io.commitEtc.myScoreboardFwdRegFileWrPulse
+    //  psWb.io.commitEtc.myRegFileWrPulse
+    //)
     psWb.io.myScoreboardSavedGprTagVec <> (
       psScoreboardCheck.io.myScoreboardSavedGprTagVec
     )
@@ -2533,42 +2533,31 @@ private[libsnowhouse] case class SnowHouseForFmax(
     //    psWb.io.commitEtc.regRenameCommit.payload,
     //  )
     //)
-    //psRegRename.io.myRegRenameCommit <-< (
-    //  psWb.io.commitEtc.regRenameCommit
-    //)
-    psRegRename.io.myRegRenameCommit << (
+    psRegRename.io.myRegRenameCommit <-< (
       psWb.io.commitEtc.regRenameCommit
     )
     psRegRename.io.myScoreboardBubbleRetire.valid := (
-      //RegNext(
-        psWb.io.commitEtc.scoreboardBubbleRetire.fire//,
-      //  init=False
-      //)
+      RegNext(
+        psWb.io.commitEtc.scoreboardBubbleRetire.fire,
+        init=False
+      )
     )
     psRegRename.io.myScoreboardBubbleRetire.payload := (
-      //RegNext(
-        psWb.io.commitEtc.scoreboardBubbleRetire.payload//,
-      //)
+      RegNext(
+        psWb.io.commitEtc.scoreboardBubbleRetire.payload,
+      )
     )
   }
   if (cfg.optScoreboard) {
     //psScoreboardCheck.io.myScoreboardCommit << (
     //  psWb.io.commitEtc.scoreboardTag
     //)
-
-    //psScoreboardCheck.io.myScoreboardCommit <-< (
-    //  psWb.io.commitEtc.scoreboardCommmit
-    //)
-    //psScoreboardCheck.io.myScoreboardBubbleRetire <-< (
-    //  psWb.io.commitEtc.scoreboardBubbleRetire
-    //)
-    psScoreboardCheck.io.myScoreboardCommit << (
+    psScoreboardCheck.io.myScoreboardCommit <-< (
       psWb.io.commitEtc.scoreboardCommmit
     )
-    psScoreboardCheck.io.myScoreboardBubbleRetire << (
+    psScoreboardCheck.io.myScoreboardBubbleRetire <-< (
       psWb.io.commitEtc.scoreboardBubbleRetire
     )
-    //--------
     //psScoreboardCheck.io.myScoreboardCommit << (
     //  psWb.io.commitEtc.scoreboardCommmit
     //)
