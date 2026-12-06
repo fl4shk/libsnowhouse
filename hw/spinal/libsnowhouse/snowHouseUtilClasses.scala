@@ -440,7 +440,17 @@ case class SnowHouseSubConfig(
     LcvBusCacheBusPairConfig(
       mainCfg=lcvIbusMainCfg,
       loBusCacheCfg=LcvBusCacheConfig(
-        kind=LcvCacheKind.I,
+        kind=(
+          // TODO: TEMPORARY
+          if (
+            icachePrefetchNumLinesAhead != None
+            && icachePrefetchNumLinesAhead.get == 0
+          ) (
+            LcvCacheKind.D
+          ) else (
+            LcvCacheKind.I
+          )
+        ),
         lineSizeBytes=icacheLineSizeBytes,
         depthWords=icacheDepthWords,
         numWays=icacheNumWays,
