@@ -444,7 +444,7 @@ case class SnowHouseSubConfig(
           // TODO: TEMPORARY
           if (
             icachePrefetchNumLinesAhead != None
-            && icachePrefetchNumLinesAhead.get == 0
+            //&& icachePrefetchNumLinesAhead.get == 0
           ) (
             LcvCacheKind.D
           ) else (
