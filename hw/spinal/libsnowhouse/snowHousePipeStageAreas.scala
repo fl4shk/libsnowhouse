@@ -4685,6 +4685,12 @@ case class SnowHousePipeStageScoreboardCheck(
   )(
     Bool()
   )
+  val myHazardCheckVec = Vec.fill(
+    cfg.regFileCfg.modRdPortCnt
+  )(
+    Bool()
+  )
+
   val myOtherFlushCondMost = Vec.fill(1)(
     Bool()
   )
@@ -4721,8 +4727,9 @@ case class SnowHousePipeStageScoreboardCheck(
     down(pScoreboardCheck).instrCnt.myPsIdGprIdxBubble.foreach(item => {
       item.assignFromBits(
         (
-          myNonFwdHazardCheckVec.asBits
-          | myFwdHazardCheckVec.asBits
+          //myNonFwdHazardCheckVec.asBits
+          //| myFwdHazardCheckVec.asBits
+          myHazardCheckVec.asBits
         )
       )
     })
@@ -4829,14 +4836,22 @@ case class SnowHousePipeStageScoreboardCheck(
   )
 
   case class MyGprTagInfo(
-    isNonFwd: Boolean
+    //isNonFwd: Boolean
   ) extends Bundle {
     val valid = Bool()
     def fire = valid
-    val tag = UInt(cfg.optScoreboardTagWidth bits)
+
+    //val tag = UInt(cfg.optScoreboardTagWidth bits)
+    val fwdTag = UInt(cfg.optScoreboardTagWidth bits)
+    val nonFwdTag = UInt(cfg.optScoreboardTagWidth bits)
     //val wakeUp = Bool()
+
+    val fwdValid = Bool()
+    val nonFwdValid = Bool() 
+
     val cnt = (
-      !isNonFwd
+      //!isNonFwd
+      true
     ) generate (
       UInt(log2Up(
         cfg.optForFmaxPsExFwdSize - 2//1//2//3
@@ -4845,53 +4860,81 @@ case class SnowHousePipeStageScoreboardCheck(
     )
 
     def haveRaWHazard = (
-      if (isNonFwd) (
-        this.fire
-      ) else (
-        this.fire
-        && RegNext(
-          this.cnt.msb,
-          init=False
-        )
-      )
+      //if (isNonFwd) (
+      //  this.fire
+      //) else (
+      //  this.fire
+      //  && RegNext(
+      //    this.cnt.msb,
+      //    init=False
+      //  )
+      //)
+      this.fire
+      && this.cnt.msb
+    )
+
+    def haveFwdRaWHazard = (
+      this.fire
+      && this.cnt.msb
+      && this.fwdValid
+    )
+    def haveNonFwdRaWHazard = (
+      this.fire
+      && this.nonFwdValid
     )
   }
 
-  val rMyNonFwdGprTagVec = {
+  val rMyGprTagVec = {
     //Reg(UInt(cfg.numRenamedGprs bits))
     //init(0x0)
     val temp = Vec.fill(cfg.numRenamedGprs)(
       //Reg(Bool(), init=False)
-      Reg(MyGprTagInfo(isNonFwd=true))
+      Reg(MyGprTagInfo())
     )
     temp.foreach(item => item.init(item.getZero))
     temp
   }
 
-  val rMyFwdGprTagVec = {
-    //Reg(UInt(cfg.numRenamedGprs bits))
-    //init(0x0)
-    val temp = Vec.fill(cfg.numRenamedGprs)(
-      //Reg(Bool(), init=False)
-      Reg(MyGprTagInfo(isNonFwd=false))
-    )
-    temp.foreach(item => item.init(item.getZero))
-    temp
-  }
+  //val rMyNonFwdGprTagVec = {
+  //  //Reg(UInt(cfg.numRenamedGprs bits))
+  //  //init(0x0)
+  //  val temp = Vec.fill(cfg.numRenamedGprs)(
+  //    //Reg(Bool(), init=False)
+  //    Reg(MyGprTagInfo(isNonFwd=true))
+  //  )
+  //  temp.foreach(item => item.init(item.getZero))
+  //  temp
+  //}
+
+  //val rMyFwdGprTagVec = {
+  //  //Reg(UInt(cfg.numRenamedGprs bits))
+  //  //init(0x0)
+  //  val temp = Vec.fill(cfg.numRenamedGprs)(
+  //    //Reg(Bool(), init=False)
+  //    Reg(MyGprTagInfo(isNonFwd=false))
+  //  )
+  //  temp.foreach(item => item.init(item.getZero))
+  //  temp
+  //}
 
   for (jdx <- 0 until cfg.regFileCfg.modRdPortCnt) {
     switch (upPayload(1).renamedGprIdxVec(jdx)) {
       for (idx <- 0 until cfg.numRenamedGprs) {
         is (idx) {
+          myHazardCheckVec(jdx) := (
+            rMyGprTagVec(idx).haveRaWHazard
+          )
           myNonFwdHazardCheckVec(jdx) := (
             //rMyNonFwdGprTagVec(idx).fire
-            rMyNonFwdGprTagVec(idx).haveRaWHazard
+            //rMyNonFwdGprTagVec(idx).haveRaWHazard
+            rMyGprTagVec(idx).haveNonFwdRaWHazard
           )
           myFwdHazardCheckVec(jdx) := (
             ////rMyGprInUseCntVec(idx).msb
             //rMyFwdGprTagVec(idx).fire
             //&& rMyFwdGprTagVec(idx).cnt.msb
-            rMyFwdGprTagVec(idx).haveRaWHazard
+            //rMyFwdGprTagVec(idx).haveRaWHazard
+            rMyGprTagVec(idx).haveFwdRaWHazard
           )
         }
       }
@@ -4902,99 +4945,218 @@ case class SnowHousePipeStageScoreboardCheck(
     when (
       //up.isFiring
       down.isFiring
-      && rMyFwdGprTagVec(idx).fire
-      && !rMyFwdGprTagVec(idx).cnt.msb
+      && rMyGprTagVec(idx).fire
+      && !rMyGprTagVec(idx).cnt.msb
     ) {
-      rMyFwdGprTagVec(idx).cnt := (
-        rMyFwdGprTagVec(idx).cnt - 1
+      rMyGprTagVec(idx).cnt := (
+        rMyGprTagVec(idx).cnt - 1
       )
     }
+    val myFwdCondMost = (
+      rMyGprTagVec(idx).fwdValid
+      && (
+        (
+          myScoreboardCommitStm.fire
+          && myScoreboardCommitStm.opIsFwd
+          && myScoreboardCommitStm.myFwdValid
+          && (
+            //rMyGprTagVec(idx).tag
+            rMyGprTagVec(idx).fwdTag
+            === myScoreboardCommitStm.fwdTag
+          )
+          //&& (
+          //  myScoreboardCommitStm.gprIdxVec.last === idx
+          //)
+        )
+        || (
+          myScoreboardBubbleRetireStm.fire
+          && myScoreboardBubbleRetireStm.opIsFwd
+          && (
+            //rMyGprTagVec(idx).tag
+            rMyGprTagVec(idx).fwdTag
+            === myScoreboardBubbleRetireStm.fwdTag
+          )
+          //&& (
+          //  myScoreboardBubbleRetireStm.gprIdxVec.last === idx
+          //)
+        )
+      )
+    )
 
     when (
       //RegNext(
         (
-          rMyFwdGprTagVec(idx).fire
-          && (
-            (
-              myScoreboardCommitStm.fire
-              && myScoreboardCommitStm.opIsFwd
-              && myScoreboardCommitStm.myFwdValid
-              && (
-                rMyFwdGprTagVec(idx).tag
-                === myScoreboardCommitStm.fwdTag
-              )
-              //&& (
-              //  myScoreboardCommitStm.gprIdxVec.last === idx
-              //)
-            )
-            || (
-              myScoreboardBubbleRetireStm.fire
-              && myScoreboardBubbleRetireStm.opIsFwd
-              && (
-                rMyFwdGprTagVec(idx).tag
-                === myScoreboardBubbleRetireStm.fwdTag
-              )
-              //&& (
-              //  myScoreboardBubbleRetireStm.gprIdxVec.last === idx
-              //)
-            )
-          )
+          //rMyGprTagVec(idx).fire
+          myFwdCondMost
         ),
       //  init=False
       //)
-      //&& !rMyFwdGprTagVec(idx).wakeUp
+      //&& !rMyGprTagVec(idx).wakeUp
     ) {
       //rFwdTagAllocVec(myScoreboardCommitStm.fwdTag) := False
-      rMyFwdGprTagVec(idx).valid := False
-      //rMyFwdGprTagVec(idx).cnt := (
+      //rMyGprTagVec(idx).valid := False
+      rMyGprTagVec(idx).fwdValid := False
+      //rMyGprTagVec(idx).cnt := (
       //  cfg.optForFmaxPsExFwdSize - 2
       //)
       //rFwdWakeUpVec(idx) := True
-      //rMyFwdGprTagVec(idx).wakeUp := True
+      //rMyGprTagVec(idx).wakeUp := True
     }
+
+    val myNonFwdCondMost = (
+      //rMyGprTagVec(idx).fire
+      rMyGprTagVec(idx).nonFwdValid
+      && (
+        (
+          myScoreboardCommitStm.fire
+          && myScoreboardCommitStm.myNonFwdValid
+          && (
+            rMyGprTagVec(idx).nonFwdTag
+            === myScoreboardCommitStm.nonFwdTag
+          )
+          //&& (
+          //  myScoreboardCommitStm.gprIdxVec.last === idx
+          //)
+        )
+        || (
+          myScoreboardBubbleRetireStm.fire
+          && myScoreboardBubbleRetireStm.myNonFwdValid
+          && (
+            rMyGprTagVec(idx).nonFwdTag
+            === myScoreboardBubbleRetireStm.nonFwdTag
+          )
+          //&& (
+          //  myScoreboardBubbleRetireStm.gprIdxVec.last === idx
+          //)
+        )
+      )
+    )
+
+    when (
+      //RegNext(
+        (
+          myNonFwdCondMost
+        ),
+      //  init=False
+      //)
+      //&& !rMyGprTagVec(idx).wakeUp
+    ) {
+      ////rNonFwdTagAllocVec(myScoreboardCommitStm.fwdTag) := False
+      //rMyGprTagVec(idx).valid := False
+      rMyGprTagVec(idx).nonFwdValid := False
+      //rNonFwdWakeUpVec(idx) := True
+      //rMyGprTagVec(idx).wakeUp := True
+    }
+
+    when (
+      (
+        myNonFwdCondMost
+        && !rMyGprTagVec(idx).fwdValid
+      )
+      || (
+        myFwdCondMost
+        && !rMyGprTagVec(idx).nonFwdValid
+      )
+    ) {
+      rMyGprTagVec(idx).valid := False
+    }
+
+    //when (
+    //  //up.isFiring
+    //  down.isFiring
+    //  && rMyFwdGprTagVec(idx).fire
+    //  && !rMyFwdGprTagVec(idx).cnt.msb
+    //) {
+    //  rMyFwdGprTagVec(idx).cnt := (
+    //    rMyFwdGprTagVec(idx).cnt - 1
+    //  )
+    //}
+
+    //when (
+    //  //RegNext(
+    //    (
+    //      rMyFwdGprTagVec(idx).fire
+    //      && (
+    //        (
+    //          myScoreboardCommitStm.fire
+    //          && myScoreboardCommitStm.opIsFwd
+    //          && myScoreboardCommitStm.myFwdValid
+    //          && (
+    //            rMyFwdGprTagVec(idx).tag
+    //            === myScoreboardCommitStm.fwdTag
+    //          )
+    //          //&& (
+    //          //  myScoreboardCommitStm.gprIdxVec.last === idx
+    //          //)
+    //        )
+    //        || (
+    //          myScoreboardBubbleRetireStm.fire
+    //          && myScoreboardBubbleRetireStm.opIsFwd
+    //          && (
+    //            rMyFwdGprTagVec(idx).tag
+    //            === myScoreboardBubbleRetireStm.fwdTag
+    //          )
+    //          //&& (
+    //          //  myScoreboardBubbleRetireStm.gprIdxVec.last === idx
+    //          //)
+    //        )
+    //      )
+    //    ),
+    //  //  init=False
+    //  //)
+    //  //&& !rMyFwdGprTagVec(idx).wakeUp
+    //) {
+    //  //rFwdTagAllocVec(myScoreboardCommitStm.fwdTag) := False
+    //  rMyFwdGprTagVec(idx).valid := False
+    //  //rMyFwdGprTagVec(idx).cnt := (
+    //  //  cfg.optForFmaxPsExFwdSize - 2
+    //  //)
+    //  //rFwdWakeUpVec(idx) := True
+    //  //rMyFwdGprTagVec(idx).wakeUp := True
+    //}
 
     //when (rMyFwdGprTagVec(idx).wakeUp) {
     //  rMyFwdGprTagVec(idx).wakeUp := False
     //  rMyFwdGprTagVec(idx).valid := False
     //}
-    when (
-      //RegNext(
-        (
-          rMyNonFwdGprTagVec(idx).fire
-          && (
-            (
-              myScoreboardCommitStm.fire
-              && myScoreboardCommitStm.myNonFwdValid
-              && (
-                rMyNonFwdGprTagVec(idx).tag
-                === myScoreboardCommitStm.nonFwdTag
-              )
-              //&& (
-              //  myScoreboardCommitStm.gprIdxVec.last === idx
-              //)
-            )
-            || (
-              myScoreboardBubbleRetireStm.fire
-              && myScoreboardBubbleRetireStm.myNonFwdValid
-              && (
-                rMyNonFwdGprTagVec(idx).tag
-                === myScoreboardBubbleRetireStm.nonFwdTag
-              )
-              //&& (
-              //  myScoreboardBubbleRetireStm.gprIdxVec.last === idx
-              //)
-            )
-          )
-        ),
-      //  init=False
-      //)
-      //&& !rMyNonFwdGprTagVec(idx).wakeUp
-    ) {
-      ////rNonFwdTagAllocVec(myScoreboardCommitStm.fwdTag) := False
-      rMyNonFwdGprTagVec(idx).valid := False
-      //rNonFwdWakeUpVec(idx) := True
-      //rMyNonFwdGprTagVec(idx).wakeUp := True
-    }
+    //when (
+    //  //RegNext(
+    //    (
+    //      rMyNonFwdGprTagVec(idx).fire
+    //      && (
+    //        (
+    //          myScoreboardCommitStm.fire
+    //          && myScoreboardCommitStm.myNonFwdValid
+    //          && (
+    //            rMyNonFwdGprTagVec(idx).tag
+    //            === myScoreboardCommitStm.nonFwdTag
+    //          )
+    //          //&& (
+    //          //  myScoreboardCommitStm.gprIdxVec.last === idx
+    //          //)
+    //        )
+    //        || (
+    //          myScoreboardBubbleRetireStm.fire
+    //          && myScoreboardBubbleRetireStm.myNonFwdValid
+    //          && (
+    //            rMyNonFwdGprTagVec(idx).tag
+    //            === myScoreboardBubbleRetireStm.nonFwdTag
+    //          )
+    //          //&& (
+    //          //  myScoreboardBubbleRetireStm.gprIdxVec.last === idx
+    //          //)
+    //        )
+    //      )
+    //    ),
+    //  //  init=False
+    //  //)
+    //  //&& !rMyNonFwdGprTagVec(idx).wakeUp
+    //) {
+    //  ////rNonFwdTagAllocVec(myScoreboardCommitStm.fwdTag) := False
+    //  rMyNonFwdGprTagVec(idx).valid := False
+    //  //rNonFwdWakeUpVec(idx) := True
+    //  //rMyNonFwdGprTagVec(idx).wakeUp := True
+    //}
 
     //when (rMyNonFwdGprTagVec(idx).wakeUp) {
     //  rMyNonFwdGprTagVec(idx).wakeUp := False
@@ -5075,8 +5237,9 @@ case class SnowHousePipeStageScoreboardCheck(
     switch (rScoreboardFlushState) {
       is (ScoreboardFlushState.IDLE) {
         when (
-          myNonFwdHazardCheckVec.orR
-          || myFwdHazardCheckVec.orR
+          myHazardCheckVec.orR
+          //myNonFwdHazardCheckVec.orR
+          //|| myFwdHazardCheckVec.orR
           //|| myReducedFwdTagAllocVec.asBits.andR
           //|| myReducedNonFwdTagAllocVec.asBits.andR
           || myInFlushCond(2)
@@ -5143,18 +5306,29 @@ case class SnowHousePipeStageScoreboardCheck(
       myOooRdBufDepth - myOooRdBufWindow
     )
 
-    val myOooNonFwdRaWHazardCheckVec = (
-      Vec.fill(myOooRdBufWindow)(
-        Vec.fill(
-          //cfg.maxNumGprsPerInstr
-          cfg.regFileCfg.modRdPortCnt
-        )(
-          Bool()
-        )
-      )
-    )
+    //val myOooNonFwdRaWHazardCheckVec = (
+    //  Vec.fill(myOooRdBufWindow)(
+    //    Vec.fill(
+    //      //cfg.maxNumGprsPerInstr
+    //      cfg.regFileCfg.modRdPortCnt
+    //    )(
+    //      Bool()
+    //    )
+    //  )
+    //)
 
-    val myOooFwdRaWHazardCheckVec = (
+    //val myOooFwdRaWHazardCheckVec = (
+    //  Vec.fill(myOooRdBufWindow)(
+    //    Vec.fill(
+    //      //cfg.maxNumGprsPerInstr
+    //      cfg.regFileCfg.modRdPortCnt
+    //    )(
+    //      Bool()
+    //    )
+    //  )
+    //)
+
+    val myOooRaWHazardCheckVec = (
       Vec.fill(myOooRdBufWindow)(
         Vec.fill(
           //cfg.maxNumGprsPerInstr
@@ -5801,31 +5975,34 @@ case class SnowHousePipeStageScoreboardCheck(
           for (idx <- 0 until cfg.numRenamedGprs) {
 
             is (idx) {
-              myOooNonFwdRaWHazardCheckVec(myKdx)(jdx) := (
-                rMyNonFwdGprTagVec(idx).haveRaWHazard
-                //|| myTempOooRdBufPopVec(4).writesGprIdxVec(idx)
+              myOooRaWHazardCheckVec(myKdx)(jdx) := (
+                rMyGprTagVec(idx).haveRaWHazard
               )
-              myOooFwdRaWHazardCheckVec(myKdx)(jdx) := (
-                rMyFwdGprTagVec(idx).haveRaWHazard
-              )
-              //if (myKdx == 0) {
-              //  myOooNonFwdRaWHazardCheckVec(myKdx)(jdx) := (
-              //    rMyNonFwdGprTagVec(idx).haveRaWHazard
-              //    //|| myTempOooRdBufPopVec(4).writesGprIdxVec(idx)
-              //  )
-              //  myOooFwdRaWHazardCheckVec(myKdx)(jdx) := (
-              //    rMyFwdGprTagVec(idx).haveRaWHazard
-              //  )
-              //} else if (myKdx == 1) {
-              //  myOooNonFwdRaWHazardCheckVec(myKdx)(jdx) := (
-              //    rMyNonFwdGprTagVec(idx).haveRaWHazard
-              //  )
-              //  myOooFwdRaWHazardCheckVec(myKdx)(jdx) := (
-              //    rMyFwdGprTagVec(idx).haveRaWHazard
-              //  )
-              //} else {
-              //  require(false)
-              //}
+              //myOooNonFwdRaWHazardCheckVec(myKdx)(jdx) := (
+              //  rMyNonFwdGprTagVec(idx).haveRaWHazard
+              //  //|| myTempOooRdBufPopVec(4).writesGprIdxVec(idx)
+              //)
+              //myOooFwdRaWHazardCheckVec(myKdx)(jdx) := (
+              //  rMyFwdGprTagVec(idx).haveRaWHazard
+              //)
+              ////if (myKdx == 0) {
+              ////  myOooNonFwdRaWHazardCheckVec(myKdx)(jdx) := (
+              ////    rMyNonFwdGprTagVec(idx).haveRaWHazard
+              ////    //|| myTempOooRdBufPopVec(4).writesGprIdxVec(idx)
+              ////  )
+              ////  myOooFwdRaWHazardCheckVec(myKdx)(jdx) := (
+              ////    rMyFwdGprTagVec(idx).haveRaWHazard
+              ////  )
+              ////} else if (myKdx == 1) {
+              ////  myOooNonFwdRaWHazardCheckVec(myKdx)(jdx) := (
+              ////    rMyNonFwdGprTagVec(idx).haveRaWHazard
+              ////  )
+              ////  myOooFwdRaWHazardCheckVec(myKdx)(jdx) := (
+              ////    rMyFwdGprTagVec(idx).haveRaWHazard
+              ////  )
+              ////} else {
+              ////  require(false)
+              ////}
             }
           }
         }
@@ -6028,8 +6205,9 @@ case class SnowHousePipeStageScoreboardCheck(
             //&& !LcvOrR(myOooNonFwdRaWHazardCheckVec(idx))//.orR
             //!LcvOrR(myOooFwdRaWHazardCheckVec(idx))//.orR
             //&& !LcvOrR(myOooNonFwdRaWHazardCheckVec(idx))//.orR
-            !myOooFwdRaWHazardCheckVec(jdx)(idx)
-            && !myOooNonFwdRaWHazardCheckVec(jdx)(idx)
+            //!myOooFwdRaWHazardCheckVec(jdx)(idx)
+            //&& !myOooNonFwdRaWHazardCheckVec(jdx)(idx)
+            !myOooRaWHazardCheckVec(jdx)(idx)
           )
 
           //(
@@ -6976,16 +7154,35 @@ case class SnowHousePipeStageScoreboardCheck(
               (1 << log2Up(cfg.numRenamedGprs))
               | idx
             ) {
+              //--------
               if (jdx == 0) {
-                rMyFwdGprTagVec(idx).valid := True
-                when (!rMyFwdGprTagVec(idx).fire) {
-                  rMyFwdGprTagVec(idx).cnt := (
-                    cfg.optForFmaxPsExFwdSize - 3//2//1//2//3//2//1
+                //rMyFwdGprTagVec(idx).valid := True
+                //when (!rMyFwdGprTagVec(idx).fire) {
+                //  rMyFwdGprTagVec(idx).cnt := (
+                //    cfg.optForFmaxPsExFwdSize - 3//2//1//2//3//2//1
+                //  )
+                //  //rMyFwdGprTagVec(idx).tag := myTempFwdTag
+                //}
+
+                rMyGprTagVec(idx).valid := True
+                rMyGprTagVec(idx).fwdValid := True
+                when (!rMyGprTagVec(idx).fwdValid) {
+                  rMyGprTagVec(idx).cnt := (
+                    cfg.optForFmaxPsExFwdSize - 2//3//2//1//2//3//2//1
                   )
-                  //rMyFwdGprTagVec(idx).tag := myTempFwdTag
+                  //rMyGprTagVec(idx).tag := myTempFwdTag
                 }
               } else {
-                rMyFwdGprTagVec(idx).tag := (
+                //rMyFwdGprTagVec(idx).tag := (
+                //  //RegNext(
+                //  //  RegNext(myTempFwdTag, init=myTempFwdTag.getZero)
+                //  //)
+                //  //myTempFwdTag
+                //  //RegNext(somePayload.reorderBufIdx)
+                //  somePayload.reorderBufIdx
+                //  //someFwdTag
+                //)
+                rMyGprTagVec(idx).fwdTag := (
                   //RegNext(
                   //  RegNext(myTempFwdTag, init=myTempFwdTag.getZero)
                   //)
@@ -7005,6 +7202,7 @@ case class SnowHousePipeStageScoreboardCheck(
                 //  )
                 //}
               }
+              //--------
             }
           }
         }
@@ -7066,9 +7264,21 @@ case class SnowHousePipeStageScoreboardCheck(
               | idx
             ) {
               if (jdx == 0) {
-                rMyNonFwdGprTagVec(idx).valid := True
+                //rMyNonFwdGprTagVec(idx).valid := True
+                rMyGprTagVec(idx).valid := True
+                rMyGprTagVec(idx).nonFwdValid := True
               } else {
-                rMyNonFwdGprTagVec(idx).tag := (
+                //rMyNonFwdGprTagVec(idx).tag := (
+                //  //RegNext(
+                //  //  RegNext(myTempNonFwdTag, init=myTempNonFwdTag.getZero)
+                //  //)
+                //  //myTempNonFwdTag
+                //  //RegNext(
+                //    somePayload.reorderBufIdx
+                //  //)
+                //  //someNonFwdTag
+                //)
+                rMyGprTagVec(idx).nonFwdTag := (
                   //RegNext(
                   //  RegNext(myTempNonFwdTag, init=myTempNonFwdTag.getZero)
                   //)
