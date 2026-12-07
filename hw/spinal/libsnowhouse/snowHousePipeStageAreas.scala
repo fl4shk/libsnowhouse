@@ -5973,10 +5973,21 @@ case class SnowHousePipeStageScoreboardCheck(
       for (jdx <- 0 until cfg.regFileCfg.modRdPortCnt) {
         switch (myTempOooRdBufPopVec(kdx).renamedGprIdxVec(jdx)) {
           for (idx <- 0 until cfg.numRenamedGprs) {
-
             is (idx) {
               myOooRaWHazardCheckVec(myKdx)(jdx) := (
-                rMyGprTagVec(idx).haveRaWHazard
+                RegNext(
+                  (
+                    rMyGprTagVec(idx).haveRaWHazard
+                    || (
+                      (
+                        upPayload(1).renamedGprIdxVec.last
+                        === idx
+                      )
+                      && up.isFiring
+                    )
+                  ),
+                  init=False
+                )
               )
               //myOooNonFwdRaWHazardCheckVec(myKdx)(jdx) := (
               //  rMyNonFwdGprTagVec(idx).haveRaWHazard
