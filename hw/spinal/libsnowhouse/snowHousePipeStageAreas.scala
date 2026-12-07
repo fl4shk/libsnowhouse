@@ -5985,6 +5985,7 @@ case class SnowHousePipeStageScoreboardCheck(
                       )
                       && up.isFiring
                       && upPayload(1).gprIsNonZeroVec.last.last
+                      && upPayload(1).splitOp.opIsNonFwd
                     )
                   ),
                   init=False
