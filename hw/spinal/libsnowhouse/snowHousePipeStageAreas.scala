@@ -7267,6 +7267,12 @@ case class SnowHousePipeStageScoreboardCheck(
                 //rMyNonFwdGprTagVec(idx).valid := True
                 rMyGprTagVec(idx).valid := True
                 rMyGprTagVec(idx).nonFwdValid := True
+                rMyGprTagVec(idx).cnt := (
+                  U(
+                    rMyGprTagVec(idx).cnt.getWidth bits,
+                    default -> True
+                  )
+                )
               } else {
                 //rMyNonFwdGprTagVec(idx).tag := (
                 //  //RegNext(
