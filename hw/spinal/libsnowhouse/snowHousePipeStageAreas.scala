@@ -3542,7 +3542,7 @@ case class SnowHousePipeStageInstrDecode(
     )
 
     val myOooIssueChkptBufCfg = (
-      RamSdpPipeConfig(
+      RamSimpleDualPortConfig(
         wordType=UInt(cfg.optScoreboardReorderBufWidth bits),
         depth=cfg.optScoreboardOooIssueMaxNumBranches,
         initBigInt=(
@@ -3603,8 +3603,8 @@ case class SnowHousePipeStageInstrDecode(
     //  ))
     //)
     val myOooIssueChkptBuf = (
-      //RamSimpleDualPort(cfg=myOooIssueChkptBufCfg)
-      RamSdpPipe(cfg=myOooIssueChkptBufCfg)
+      RamSimpleDualPort(cfg=myOooIssueChkptBufCfg)
+      //RamSdpPipe(cfg=myOooIssueChkptBufCfg)
     )
     val myChkptWriteCond = (
       upPayload(1).splitOp.haveAnyJmpBrOp()
@@ -3612,19 +3612,19 @@ case class SnowHousePipeStageInstrDecode(
       && cId.up.isFiring
     )
 
-    myOooIssueChkptBuf.io.wrData := upPayload(1).reorderBufIdx
-    myOooIssueChkptBuf.io.wrAddr := rOooIssueChkptBufIdx
-    myOooIssueChkptBuf.io.wrEn := myChkptWriteCond
+    myOooIssueChkptBuf.io.ramIo.wrData := upPayload(1).reorderBufIdx
+    myOooIssueChkptBuf.io.ramIo.wrAddr := rOooIssueChkptBufIdx
+    myOooIssueChkptBuf.io.ramIo.wrEn := myChkptWriteCond
 
     upPayload(1).myReorderBufIdxChkptIdx := rOooIssueChkptBufIdx
     when (myChkptWriteCond) {
       rOooIssueChkptBufIdx := rOooIssueChkptBufIdx + 1
     }
 
-    myOooIssueChkptBuf.io.rdEn := (
+    myOooIssueChkptBuf.io.ramIo.rdEn := (
       myShouldIgnoreInstr
     )
-    myOooIssueChkptBuf.io.rdAddr := (
+    myOooIssueChkptBuf.io.ramIo.rdAddr := (
       stickyExSetPc.myReorderBufIdxChkptIdx
     )
 
@@ -3632,7 +3632,7 @@ case class SnowHousePipeStageInstrDecode(
       myShouldIgnoreInstr
     ) {
       upPayload(1).reorderBufIdx := (
-        myOooIssueChkptBuf.io.rdData //- 1
+        myOooIssueChkptBuf.io.ramIo.rdData //- 1
       )
     } otherwise {
       upPayload(1).reorderBufIdx := (
@@ -4089,7 +4089,7 @@ case class SnowHousePipeStageRegRename(
   def mkMyRatChkptBufCfg(
     gprIdx: Int
   ) = (
-    RamSdpPipeConfig(
+    RamSimpleDualPortConfig(
       wordType=(
         //Vec.fill(cfg.numGprs)(
           UInt(log2Up(cfg.numRenamedGprs) bits)
@@ -4146,10 +4146,10 @@ case class SnowHousePipeStageRegRename(
       //  RamSdpPipe(cfg=myRatChkptBufCfg)
       //)
     //)
-    val temp = new ArrayBuffer[RamSdpPipe[UInt]]()
+    val temp = new ArrayBuffer[RamSimpleDualPort[UInt]]()
 
     for (gprIdx <- 0 until cfg.numGprs) {
-      temp += RamSdpPipe(
+      temp += RamSimpleDualPort(
         cfg=mkMyRatChkptBufCfg(gprIdx=gprIdx)
       )
     }
@@ -4432,18 +4432,18 @@ case class SnowHousePipeStageRegRename(
       //    myAddr
       //  )
       //)
-      item.io.wrData := rRegAliasTbl(myAddr)
+      item.io.ramIo.wrData := rRegAliasTbl(myAddr)
       when (
         upPayload(1).gprIdxVec.last === gprIdx
       ) {
-        item.io.wrData := myNextRenamedRegIdx
+        item.io.ramIo.wrData := myNextRenamedRegIdx
       }
 
-      item.io.wrAddr := rOooIssueChkptBufIdxVec(gprIdx)
-      item.io.wrEn := myChkptWriteCond
+      item.io.ramIo.wrAddr := rOooIssueChkptBufIdxVec(gprIdx)
+      item.io.ramIo.wrEn := myChkptWriteCond
 
-      item.io.rdEn := stickyExSetPc.valid//myShouldIgnoreInstr
-      item.io.rdAddr := rStickyMyOooIssueChkptIdxVec(gprIdx)
+      item.io.ramIo.rdEn := stickyExSetPc.valid//myShouldIgnoreInstr
+      item.io.ramIo.rdAddr := rStickyMyOooIssueChkptIdxVec(gprIdx)
 
       //myRegAliasTbl.write(
       //  address=myAddr,
@@ -4458,7 +4458,7 @@ case class SnowHousePipeStageRegRename(
         //myShouldIgnoreInstr
       ) {
         rRegAliasTbl(myAddr) := (
-          item.io.rdData
+          item.io.ramIo.rdData
         )
       }
 
@@ -4469,11 +4469,11 @@ case class SnowHousePipeStageRegRename(
       //  ),
       //)
     } else {
-      item.io.wrData := item.io.wrData.getZero
-      item.io.wrAddr := 0x0
-      item.io.wrEn := False
-      item.io.rdAddr := 0x0
-      item.io.rdEn := False
+      item.io.ramIo.wrData := item.io.ramIo.wrData.getZero
+      item.io.ramIo.wrAddr := 0x0
+      item.io.ramIo.wrEn := False
+      item.io.ramIo.rdAddr := 0x0
+      item.io.ramIo.rdEn := False
     }
   }
 
