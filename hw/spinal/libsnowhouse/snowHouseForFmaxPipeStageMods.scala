@@ -5407,6 +5407,12 @@ case class SnowHouseForFmaxPipeStageWriteBack(
       )
     )
 
+    val myTempReorderBufPushStm = (
+      cfg.optRegRename
+    ) generate (
+      cloneOf(myPrfFork.last)
+    )
+
     if (cfg.optRegRename) {
       //io.commitEtc.scoreboardCommmit << myPrfFork.head
       myPrfFork.head.translateInto(
@@ -5416,11 +5422,13 @@ case class SnowHouseForFmaxPipeStageWriteBack(
           outp := inp.commit
         }
       )
+      myTempReorderBufPushStm <-/< myPrfFork.last
     }
 
     (
       if (cfg.optRegRename) (
-        myPrfFork.last
+        //myPrfFork.last
+        myTempReorderBufPushStm
       ) else (
         myTempCommitStm
       )
