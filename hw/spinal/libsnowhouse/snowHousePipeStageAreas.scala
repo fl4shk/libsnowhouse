@@ -3901,7 +3901,7 @@ case class SnowHousePipeStageRegRename(
   )
 
   val rOooIssueChkptBufIdxVec = (
-    Vec.fill(cfg.numGprs + 1)(
+    Vec.fill(cfg.numGprs)(
       Reg(UInt(log2Up(cfg.optScoreboardOooIssueMaxNumBranches) bits))
       init(0x0)
     )
@@ -4086,7 +4086,6 @@ case class SnowHousePipeStageRegRename(
   //  )
   //)
 
-
   def mkMyRatChkptBufCfg(
     gprIdx: Int
   ) = (
@@ -4158,64 +4157,17 @@ case class SnowHousePipeStageRegRename(
     temp
   }
 
-  val myInFlightReorderBufIdxChkptBufCfg = (
-    RamSimpleDualPortConfig(
-      wordType=(
-        //Vec.fill(cfg.numGprs)(
-        //  UInt(log2Up(cfg.numRenamedGprs) bits)
-        //)
-        Vec.fill(1 << cfg.optScoreboardReorderBufWidth)(
-          Bool()
-        )
-        //UInt((1 << cfg.optScoreboardReorderBufWidth) bits)
-      ),
-      depth=cfg.optScoreboardOooIssueMaxNumBranches,
-      initBigInt=(
-        Some({
-          Array.fill(cfg.optScoreboardOooIssueMaxNumBranches)(
-            BigInt(
-              0x0
-              //gprIdx
-            )
-          )
-        })
-        //None
-      ),
-      arrRamStyleAltera=(
-        //"no_rw_check, logic"
-        //"no_rw_check, MLAB"
-        "no_rw_check, M10K"
-        //"MLAB"
-      ),
-      arrRamStyleXilinx=(
-        "auto"
-        //"block"
-        //"distributed"
-      ),
-      //doAsyncRead=(
-      //  //true
-      //  false
-      //),
-    )
-  )
-  val myInFlightReorderBufIdxChkptBuf = (
-    RamSimpleDualPort(
-      cfg=myInFlightReorderBufIdxChkptBufCfg
-    )
-  )
-
   val myChkptWriteCond = (
     upPayload(1).splitOp.haveAnyJmpBrOp()
     && !myShouldIgnoreInstr
     && cRegRename.up.isFiring
   )
 
-  val rStickyMyOooIssueChkptIdxVec = Vec.fill(cfg.numGprs + 1)(
+  val rStickyMyOooIssueChkptIdxVec = Vec.fill(cfg.numGprs)(
     RegNext(
       stickyExSetPc.myRegRenameChkptIdx
     )
   )
-
   // I think we're guaranteed not to run out of free list slots?
   val myFreeListFindFirst = (
     myOtherFreeList.sFindFirst(_ === True)
@@ -4348,54 +4300,14 @@ case class SnowHousePipeStageRegRename(
   //  }
   //}
 
-  when (
-    myChkptWriteCond
-  ) {
-    rOooIssueChkptBufIdxVec.last := (
-      rOooIssueChkptBufIdxVec.last + 1
-    )
-  }
-
-  //myInFlightReorderBufIdxChkptBuf.io.ramIo.wrEn := myChkptWriteCond
-  //myInFlightReorderBufIdxChkptBuf.io.ramIo.wrAddr := 0x0
-  //myInFlightReorderBufIdxChkptBuf.io.ramIo.wrData := (
-  //  rMyInFlightReorderBufIdxVec
-  //)
-
-  myInFlightReorderBufIdxChkptBuf.io.ramIo.wrAddr := (
-    rOooIssueChkptBufIdxVec.last
-  )
-  myInFlightReorderBufIdxChkptBuf.io.ramIo.wrEn := myChkptWriteCond
-  myInFlightReorderBufIdxChkptBuf.io.ramIo.wrData := (
-    rMyInFlightReorderBufIdxVec
-  )
-
-  myInFlightReorderBufIdxChkptBuf.io.ramIo.rdEn := (
-    RegNext(stickyExSetPc.valid, init=False)
-    //myShouldIgnoreInstr
-  )
-  myInFlightReorderBufIdxChkptBuf.io.ramIo.rdAddr := (
-    rStickyMyOooIssueChkptIdxVec.last
-  )
-
-  when (
-    RegNext(
-      rose(myInFlightReorderBufIdxChkptBuf.io.ramIo.rdEn),
-      init=False
-    )
-  ) {
-    rMyInFlightReorderBufIdxVec := (
-      myInFlightReorderBufIdxChkptBuf.io.ramIo.rdData
-    )
-  }
-
   for (idx <- 0 until rMyInFlightReorderBufIdxVec.size) {
     when (
       up.isFiring
       && upPayload(1).reorderBufIdx === idx
     ) {
-      rMyInFlightReorderBufIdxVec(idx) := True
-      myInFlightReorderBufIdxChkptBuf.io.ramIo.wrData(idx) := True
+      rMyInFlightReorderBufIdxVec(idx) := (
+        True
+      )
     }
     when (
       rMyInFlightReorderBufIdxVec(idx)
@@ -4404,38 +4316,14 @@ case class SnowHousePipeStageRegRename(
           myRegRenameCommit.fire
           && myRegRenameCommit.reorderBufIdx === idx
         )
-        //|| (
-        //  myScoreboardBubbleRetire.fire
-        //  && myScoreboardBubbleRetire.reorderBufIdx === idx
-        //)
+        || (
+          myScoreboardBubbleRetire.fire
+          && myScoreboardBubbleRetire.reorderBufIdx === idx
+        )
       )
     ) {
       rMyInFlightReorderBufIdxVec(idx) := False
-      myInFlightReorderBufIdxChkptBuf.io.ramIo.wrData(idx) := False
     }
-  }
-
-  //myInFlightReorderBufIdxChkptBuf.io.ramIo.rdEn := (
-  //  stickyExSetPc.valid//myShouldIgnoreInstr
-  //)
-
-  //item.io.ramIo.rdAddr := rStickyMyOooIssueChkptIdxVec(gprIdx)
-
-  //myRegAliasTbl.write(
-  //  address=myAddr,
-  //  data=item.io.rdData,
-  //  enable=(
-  //    stickyExSetPc.valid
-  //    //myShouldIgnoreInstr
-  //  ),
-  //)
-  when (
-    stickyExSetPc.valid
-    //myShouldIgnoreInstr
-  ) {
-    //rRegAliasTbl(myAddr) := (
-    //  item.io.ramIo.rdData
-    //)
   }
 
   //myFreeListChkptBuf.io.wrData := (
@@ -4515,6 +4403,7 @@ case class SnowHousePipeStageRegRename(
   upPayload(1).myRegRenameChkptIdx := (
     rOooIssueChkptBufIdxVec.last //+ 1
   )
+
 
   for (gprIdx <- 0 until cfg.numGprs) {
     val item = myRatChkptBufArr(gprIdx)
