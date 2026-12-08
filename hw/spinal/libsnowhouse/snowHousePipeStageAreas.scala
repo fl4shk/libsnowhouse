@@ -4378,6 +4378,17 @@ case class SnowHousePipeStageRegRename(
     rStickyMyOooIssueChkptIdxVec.last
   )
 
+  when (
+    RegNext(
+      rose(myInFlightReorderBufIdxChkptBuf.io.ramIo.rdEn),
+      init=False
+    )
+  ) {
+    rMyInFlightReorderBufIdxVec := (
+      myInFlightReorderBufIdxChkptBuf.io.ramIo.rdData
+    )
+  }
+
   for (idx <- 0 until rMyInFlightReorderBufIdxVec.size) {
     when (
       up.isFiring
@@ -4402,17 +4413,6 @@ case class SnowHousePipeStageRegRename(
       rMyInFlightReorderBufIdxVec(idx) := False
       myInFlightReorderBufIdxChkptBuf.io.ramIo.wrData(idx) := False
     }
-  }
-
-  when (
-    RegNext(
-      myInFlightReorderBufIdxChkptBuf.io.ramIo.rdEn,
-      init=False
-    )
-  ) {
-    rMyInFlightReorderBufIdxVec := (
-      myInFlightReorderBufIdxChkptBuf.io.ramIo.rdData
-    )
   }
 
   //myInFlightReorderBufIdxChkptBuf.io.ramIo.rdEn := (
