@@ -6425,6 +6425,8 @@ case class SnowHousePipeStageScoreboardCheck(
             && myBufPop(
               idx + myOooRdBufExtraSize
             ).splitOp.scoreboardOpCanBeOooIssued.last
+            && !rMyPsExSetPcState
+
             //&& myPopValidVec.last
 
             //&& !rMyInFlightReorderBufIdxVec(
