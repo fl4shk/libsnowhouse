@@ -1239,7 +1239,7 @@ case class SnowHousePerfCnt(
     cfg.optForFmax
   )
 
-  val stallCnt = UInt(32 bits)
+  val stallCnt = UInt(64 bits)
 }
 
 case class SnowHousePerfCntList(
