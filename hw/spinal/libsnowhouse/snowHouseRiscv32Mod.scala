@@ -1950,10 +1950,10 @@ case class SnowHouseRiscv32Config(
     0
   ),
   icachePrefetchNumLinesAhead: Option[Int]=(
-    Some(4)
+    //Some(4)
     //Some(2),
     //Some(1),
-    //None
+    None
   ),
   dcacheLineWordMemRamStyleAltera: String=(
     "no_rw_check, M10K"
@@ -1974,8 +1974,8 @@ case class SnowHouseRiscv32Config(
   ),
   dcachePrefetchNumLinesAhead: Option[Int]=(
     //Some(2),
-    //None
-    Some(4)
+    None
+    //Some(4)
   ),
   branchTgtBufSizeLog2: Int=(
     //log2Up(128)
