@@ -1231,6 +1231,52 @@ private[libsnowhouse] case class SnowHouseDbusIo(
     in(dbusLdReady)
   }
 }
+
+case class SnowHousePerfCnt(
+  cfg: SnowHouseConfig
+) extends Bundle {
+  require(
+    cfg.optForFmax
+  )
+
+  val stallCnt = UInt(32 bits)
+}
+
+case class SnowHousePerfCntList(
+  cfg: SnowHouseConfig
+) extends Bundle {
+  require(
+    cfg.optForFmax
+  )
+  val myPsIfDownCnt = SnowHousePerfCnt(cfg=cfg)
+  val myPsIdUpCnt = SnowHousePerfCnt(cfg=cfg)
+  val myPsRegRenameUpCnt = (
+    cfg.optRegRename
+  ) generate (
+    SnowHousePerfCnt(cfg=cfg)
+  )
+  val myPsScoreboardCheckUpCnt = (
+    cfg.optScoreboard
+  ) generate (
+    SnowHousePerfCnt(cfg=cfg)
+  )
+  val myPsPreFwdUpCnt = SnowHousePerfCnt(cfg=cfg)
+  val myPsExUpCnt = SnowHousePerfCnt(cfg=cfg)
+  val myPsWbUpCnt = SnowHousePerfCnt(cfg=cfg)
+  val myPsWbRegFileWrPulseCnt = SnowHousePerfCnt(cfg=cfg)
+  val myPsWbScoreboardCommitCnt = (
+    cfg.optScoreboard
+  ) generate (
+    SnowHousePerfCnt(cfg=cfg)
+  )
+  val myPsWbScoreboardBubbleRetireCnt = (
+    cfg.optScoreboard
+  ) generate (
+    SnowHousePerfCnt(cfg=cfg)
+  )
+  //val myRegFileWrPulseCnt = SnowHousePerfCnt(cfg=cfg)
+}
+
 case class SnowHouseDebugInfo(
   cfg: SnowHouseConfig
 ) extends Bundle {
@@ -1298,6 +1344,9 @@ case class SnowHouseDebugInfo(
   //) generate (
   //  Flow(UInt(cfg.mainWidth bits))
   //)
+  val myStallCntPsIf = (
+    cfg.optForFmax
+  )
 }
 case class SnowHouseIo(
   cfg: SnowHouseConfig
@@ -1322,6 +1371,12 @@ case class SnowHouseIo(
       sendPayloadType=None,
       recvPayloadType=None,
     ))
+  )
+
+  val perfCntList = (
+    cfg.optForFmax
+  ) generate (
+    out(SnowHousePerfCntList(cfg=cfg))
   )
 
   val dbgInfo = (
@@ -2220,6 +2275,81 @@ private[libsnowhouse] case class SnowHouseForFmax(
   val psPreFwd = SnowHouseForFmaxPipeStagePreFwd(cfg=cfg)
   val psEx = SnowHouseForFmaxPipeStageExecute(cfg=cfg)
   val psWb = SnowHouseForFmaxPipeStageWriteBack(cfg=cfg)
+
+  io.perfCntList.setAsReg() init(io.perfCntList.getZero)
+
+  if (io.perfCntList.myPsIfDownCnt != null) {
+    when (!psIf.io.down.fire) {
+      io.perfCntList.myPsIfDownCnt.stallCnt := (
+        io.perfCntList.myPsIfDownCnt.stallCnt + 1 
+      )
+    }
+  }
+  if (io.perfCntList.myPsIdUpCnt != null) {
+    when (!psId.io.up.fire) {
+      io.perfCntList.myPsIdUpCnt.stallCnt := (
+        io.perfCntList.myPsIdUpCnt.stallCnt + 1 
+      )
+    }
+  }
+  if (io.perfCntList.myPsRegRenameUpCnt != null) {
+    when (!psRegRename.io.up.fire) {
+      io.perfCntList.myPsRegRenameUpCnt.stallCnt := (
+        io.perfCntList.myPsRegRenameUpCnt.stallCnt + 1 
+      )
+    }
+  }
+  if (io.perfCntList.myPsScoreboardCheckUpCnt != null) {
+    when (!psScoreboardCheck.io.up.fire) {
+      io.perfCntList.myPsScoreboardCheckUpCnt.stallCnt := (
+        io.perfCntList.myPsScoreboardCheckUpCnt.stallCnt + 1 
+      )
+    }
+  }
+  if (io.perfCntList.myPsPreFwdUpCnt != null) {
+    when (!psPreFwd.io.up.fire) {
+      io.perfCntList.myPsPreFwdUpCnt.stallCnt := (
+        io.perfCntList.myPsPreFwdUpCnt.stallCnt + 1 
+      )
+    }
+  }
+  if (io.perfCntList.myPsExUpCnt != null) {
+    when (!psEx.io.up.fire) {
+      io.perfCntList.myPsExUpCnt.stallCnt := (
+        io.perfCntList.myPsExUpCnt.stallCnt + 1 
+      )
+    }
+  }
+
+  if (io.perfCntList.myPsWbUpCnt != null) {
+    when (!psWb.io.up.fire) {
+      io.perfCntList.myPsWbUpCnt.stallCnt := (
+        io.perfCntList.myPsWbUpCnt.stallCnt + 1 
+      )
+    }
+  }
+
+  if (io.perfCntList.myPsWbRegFileWrPulseCnt != null) {
+    when (!psWb.io.commitEtc.myRegFileWrPulse.fire) {
+      io.perfCntList.myPsWbRegFileWrPulseCnt.stallCnt := (
+        io.perfCntList.myPsWbRegFileWrPulseCnt.stallCnt + 1 
+      )
+    }
+  }
+  if (io.perfCntList.myPsWbScoreboardCommitCnt != null) {
+    when (!psWb.io.commitEtc.scoreboardCommit.fire) {
+      io.perfCntList.myPsWbScoreboardCommitCnt.stallCnt := (
+        io.perfCntList.myPsWbScoreboardCommitCnt.stallCnt + 1 
+      )
+    }
+  }
+  if (io.perfCntList.myPsWbScoreboardBubbleRetireCnt != null) {
+    when (!psWb.io.commitEtc.scoreboardBubbleRetire.fire) {
+      io.perfCntList.myPsWbScoreboardBubbleRetireCnt.stallCnt := (
+        io.perfCntList.myPsWbScoreboardBubbleRetireCnt.stallCnt + 1 
+      )
+    }
+  }
   //--------
 
   //psId.io.up <-/< psIf.io.down // extra pipeline stage for fmax
@@ -2553,7 +2683,7 @@ private[libsnowhouse] case class SnowHouseForFmax(
     //  psWb.io.commitEtc.scoreboardTag
     //)
     psScoreboardCheck.io.myScoreboardCommit <-< (
-      psWb.io.commitEtc.scoreboardCommmit
+      psWb.io.commitEtc.scoreboardCommit
     )
     psScoreboardCheck.io.myScoreboardBubbleRetire <-< (
       psWb.io.commitEtc.scoreboardBubbleRetire

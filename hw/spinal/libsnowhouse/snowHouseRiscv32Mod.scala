@@ -2226,6 +2226,12 @@ case class SnowHouseRiscv32WithoutRamIo(
     ))
   )
 
+  val perfCntList = (
+    cfg.shCfg.optForFmax
+  ) generate (
+    out(SnowHousePerfCntList(cfg=cfg.shCfg))
+  )
+
   val dbgInfo = (
     cfg.dbgExposeExtrasAtRegFileWrite
   ) generate (
@@ -4090,6 +4096,9 @@ case class SnowHouseRiscv32WithoutRam(
   io.lcvIbus << cpu.io.lcvIbus
   io.lcvDbus << cpu.io.lcvDbus 
   //--------
+  if (io.perfCntList != null) {
+    io.perfCntList := cpu.io.perfCntList
+  }
   if (io.dbgInfo != null) {
     io.dbgInfo := cpu.io.dbgInfo
   }

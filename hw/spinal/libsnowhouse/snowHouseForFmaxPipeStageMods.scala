@@ -2263,7 +2263,7 @@ case class SnowHouseForFmaxPsWbCommitEtc(
       )
     )
   )
-  val scoreboardCommmit = (
+  val scoreboardCommit = (
     cfg.optScoreboard
   ) generate (
     master(
@@ -5416,7 +5416,7 @@ case class SnowHouseForFmaxPipeStageWriteBack(
     if (cfg.optRegRename) {
       //io.commitEtc.scoreboardCommmit << myPrfFork.head
       myPrfFork.head.translateInto(
-        io.commitEtc.scoreboardCommmit
+        io.commitEtc.scoreboardCommit
       )(
         dataAssignment=(outp, inp) => {
           outp := inp.commit
