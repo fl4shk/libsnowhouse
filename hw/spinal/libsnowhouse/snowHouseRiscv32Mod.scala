@@ -2037,12 +2037,12 @@ case class SnowHouseRiscv32Config(
       //val icacheDepthWords = (
       //  /*8192*/ 1024 //2048 // 4 kiB icache
       //)
-      val icacheLineSizeBytes = 32//64
+      val icacheLineSizeBytes = 64
       val icacheBusSrcNum = 0x0
       //val dcacheDepthWords = (
       //  /*512*/ /*128*/ 1024 //2048 /*8192*/ // 4 kiB dcache
       //)
-      val dcacheLineSizeBytes = 32//64
+      val dcacheLineSizeBytes = 64
       val dcacheBusSrcNum = 0x1
       SnowHouseSubConfig(
         instrMainWidth=instrMainWidth,
