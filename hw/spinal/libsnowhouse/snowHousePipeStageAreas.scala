@@ -7995,6 +7995,10 @@ case class SnowHousePipeStageNonFwdHandleStall(
       ) := (
         False
       )
+
+      upPayload(1).myExt(0).rdMemWord(jdx) := (
+        myHistRegFileWrPulseVec(jdx)(myFindFirst._2).data(0)
+      )
     }
   }
 
