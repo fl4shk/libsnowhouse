@@ -7888,10 +7888,6 @@ case class SnowHousePipeStageNonFwdHandleStall(
   //}
 
   for (jdx <- 0 until cfg.regFileCfg.modRdPortCnt) {
-    myBubbleCondMostVec(jdx) := (
-      !LcvOrR(upPayload(1).forFmaxFwdIdx(jdx))
-      && myTempHistFwdForceToZero(jdx)
-    )
     myHistRegFileWrPulseVec(jdx) := (
       History(
         that=forFmaxRegFileWrPulseArr(0),
@@ -7987,6 +7983,12 @@ case class SnowHousePipeStageNonFwdHandleStall(
       temp
     })
 
+    myBubbleCondMostVec(jdx) := (
+      !LcvOrR(upPayload(1).forFmaxFwdIdx(jdx))
+      && myTempHistFwdForceToZero(jdx)
+      && !myFindFirst._1
+    )
+
     when (
       myFindFirst._1
     ) {
@@ -8015,6 +8017,7 @@ case class SnowHousePipeStageNonFwdHandleStall(
     down(pNonFwdHandleStall).setAsBubbleMain(
       None
     )
+    down(pNonFwdHandleStall).instrCnt.changedInstr := False
   }
 
   //when (
