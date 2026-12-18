@@ -6369,45 +6369,6 @@ case class SnowHousePipeStageScoreboardCheck(
       //val myFindFirst = myBufP
 
       if (idx < myOooRdBufWindow - 1) {
-        //val myTempVec = Vec.fill(
-        //  myOooRdBufWindow - idx - 1
-        //)(
-        //  Vec.fill(cfg.regFileCfg.modRdPortCnt)(
-        //    Bool()
-        //  )
-        //)
-        //for (jdx <- idx + 1 until myOooRdBufWindow) {
-        //  for (kdx <- 0 until cfg.regFileCfg.modRdPortCnt) {
-        //    myTempVec(jdx - (idx + 1))(kdx) := (
-        //      !myDispatchOkayCondMostVec(jdx)(kdx)
-        //      && (
-        //        (
-        //          myBufPop(jdx + myOooRdBufExtraSize).readsGprIdxVec(
-        //            myBufPop(idx + myOooRdBufExtraSize).renamedGprIdxVec(
-        //              kdx
-        //            )
-        //          )
-        //          //|| 
-        //          //myBufPop(
-        //          //  jdx + myOooRdBufExtraSize
-        //          //).writesGprIdxVec(
-        //          //  myBufPop(idx + myOooRdBufExtraSize).renamedGprIdxVec(
-        //          //    kdx
-        //          //  )
-        //          //)
-        //        )
-        //        && (
-        //          myBufPop(jdx + myOooRdBufExtraSize).valid
-        //        )
-        //        //&& !(
-        //        //  myBufPop(idx + myOooRdBufExtraSize).fire
-        //        //  || !myBufPop(idx + myOooRdBufExtraSize).valid
-        //        //)
-        //      )
-        //    )
-        //  }
-        //}
-
         myRealDispatchOkayCondVec(idx) := (
           (
             myPopValidVec(idx)
@@ -6461,9 +6422,14 @@ case class SnowHousePipeStageScoreboardCheck(
       } else {
         myRealDispatchOkayCondVec(idx) := (
           myPopValidVec(idx)
+          //--------
           && (
+            // allow scheduling in-order in the worst case!
+            // This means we can usually schedule *something*!
             LcvAndR(myDispatchOkayCondMostVec(idx))
           )
+          //--------
+
           //&& !rMyInFlightReorderBufIdxVec(
           //  //myBufPop(
           //  //  idx + myOooRdBufExtraSize
@@ -6739,122 +6705,26 @@ case class SnowHousePipeStageScoreboardCheck(
         }
       }
 
-      //is (
-      //  MaskedLiteral(
-      //    "0" + "1" + ("0" * myRealDispatchOkayCondVec.size)
-      //  )
-      //) {
-      //  //doPopLast(doUpIsFiring=true)
-      //  rReorderBufFlushInfo.valid := (
-      //    //True
-      //    RegNextWhen(
-      //      True,
-      //      cond=up.isFiring,
-      //      init=False
-      //    )
-      //  )
-      //  val tempReorderBufIdxVec = Vec(
-      //    (
-      //      RegNextWhen(
-      //        (upPayload(1).instrCnt.reorderBufIdx),
-      //        cond=(
-      //          up.isFiring
-      //        )
-      //      )
-      //      init(0x0)
-      //    ),
-      //    (
-      //      RegNextWhen(
-      //        (upPayload(1).instrCnt.reorderBufIdx + 1),
-      //        cond=(
-      //          up.isFiring
-      //        )
-      //      )
-      //      init(0x0)
-      //    ),
-      //  )
-      //  rReorderBufFlushInfo.savedReorderBufIdx := (
-      //    tempReorderBufIdxVec.head
-      //  )
-      //  rReorderBufFlushInfo.flushReorderBufIdx := (
-      //    tempReorderBufIdxVec.last
-      //  )
-      //}
-
       default {
         //doPopLast(doUpIsFiring=true)
       }
     }
 
     when (
-      //rScoreboardFlushState.asBits(ScoreboardFlushState.IDLE.position)
-      //&& 
-      (
-        //LcvOrR(myNonFwdHazardCheckVec)//.orR
-        //|| LcvOrR(myFwdHazardCheckVec)//.orR
-        //--------
-        //!myRealDispatchOkayCondVec.asBits.orR
-        //|| myReducedFwdTagAllocVec.asBits.andR
-        //|| myReducedNonFwdTagAllocVec.asBits.andR
-        //--------
-        //myOtherFlushCondMost.andR
-        myOtherFlushCondMost.head
-        //&& LcvAndR(myPopValidVec)
-        //&& !LcvOrR(myRealDispatchOkayCondVec.asBits)
-        //&& !(
-        //  //LcvOrR(myPopValidVec)
-        //  myDuplOrThrowFindFirst._1
-        //  && myBufPop(myDuplOrThrowFindFirst._2).valid
-        //  //!LcvOrR(myRealDispatchOkayCondVec.asBits)//.orR
-        //  //&& !(
-        //  //  
-        //  //)
-        //)
-        //--------
-      )
-      //&& !(
-      //  !LcvOrR(myPopValidVec)
-      //  && myThrowItCond
-      //)
-      //&& !myThrowItCond
-
-      //&& !(
-      //  !LcvOrR(myPopValidVec)
-      //  && myThrowItCond
-      //)
+      myOtherFlushCondMost.head
     ) {
       doSendBubbleMainMost(
         myDuplicateItCond=false,
         myPsIdBubble=Some(
           LcvOrR(myNonFwdHazardCheckVec)//.orR
-          //&& !rReorderBufFlushInfo.fire
-          //&& myOtherFlushCondMost.last
         ),
         myPsIdOtherBubble=Some(
-          //True
-          //&& 
-          //myOtherFlushCondMost.last
           True
-          //!rReorderBufFlushInfo.fire
         ),
         myPsIdFwdBubble=Some(
           LcvOrR(myFwdHazardCheckVec)//.orR
-          //&& !rReorderBufFlushInfo.fire
-          //&& myOtherFlushCondMost.last
         ),
         myInFlushCond=None,//Some(myInFlushCond(2))//None
-        //myDuplicateItCond=(
-        //  True
-        //  //(
-        //  //  myBufPushCondMost
-        //  //  //up.isValid
-        //  //  //&& myInFlushCondMain(
-        //  //  //  someUpPayload0=up(pId),
-        //  //  //  idx=2
-        //  //  //)
-        //  //  //&& down.isReady
-        //  //)
-        //)
       )
     }
 
@@ -6862,227 +6732,12 @@ case class SnowHousePipeStageScoreboardCheck(
       //myOtherFlushCondMost.andR
       myOtherFlushCondMost.head
       && LcvAndR(myPopValidVec)
-      //&& LcvOrR(myPopValidVec)
-
-      //&& LcvOrR(myPopValidVec)
-      //&& LcvAndR(myPopValidVec)
-      //&& !(
-      //  //LcvOrR(myPopValidVec)
-      //  //&& myDuplOrThrowFindFirst._1
-      //  ////!LcvOrR(myRealDispatchOkayCondVec.asBits)//.orR
-      //  ////&& !(
-      //  ////  
-      //  ////)
-      //  myDuplOrThrowFindFirst._1
-      //  && myBufPop(myDuplOrThrowFindFirst._2).valid
-      //)
-      //&& !(
-      //  !LcvOrR(myPopValidVec)
-      //  && myThrowItCond
-      //)
-      //&& !(
-      //  !LcvOrR(myPopValidVec)
-      //  && myThrowItCond
-      //)
-      //&& !(
-      //  (
-      //    (
-      //      myBufPushStm.instrCnt.tick
-      //      === (
-      //        RegNextWhen(
-      //          myBufPushStm.instrCnt.tick,
-      //          cond=myBufPushStm.fire,
-      //          init=False,
-      //        )
-      //      )
-      //    )
-      //    //up(pId).instrCnt.tick
-      //    //=== (
-      //    //  RegNextWhen(
-      //    //    up(pId).instrCnt.tick,
-      //    //    cond=(
-      //    //      //up.isFiring
-      //    //      up.isValid
-      //    //      && down.isReady
-      //    //    ),
-      //    //    init=True,
-      //    //  )
-      //    //)
-      //  )
-      //  && (
-      //    RegNextWhen(
-      //      True,
-      //      cond=(
-      //        //myBufPushStm.fire
-      //        up.isFiring
-      //      ),
-      //      init=False
-      //    )
-      //  )
-      //)
     ) {
       cScoreboardCheck.duplicateIt()
     }
 
-    //when (
-    //  myOtherFlushCondMost.head
-    //  && !LcvOrR(myPopValidVec)
-    //) {
-    //  cScoreboardCheck.terminateIt()
-    //}
-
-    //when (
-    //  myOtherFlushCondMost.head
-    //  && !LcvAndR(myPopValidVec)
-    //) {
-    //  cScoreboardCheck
-    //}
-
-    //--------
-    //when (
-    //  up.isValid
-    //  && myOtherThrowItCond
-    //  //&& !myBufPushStm.instrCnt.myPsIdBubble.head
-    //) {
-    //  cScoreboardCheck.throwIt()
-    //  //cScoreboardCheck.ignoreReadyNow()
-    //  //cScoreboardCheck.forgetOneNow()
-    //  //cScoreboardCheck.throwIt()
-    //  //cScoreboardCheck.terminateIt()
-    //  //cScoreboardCheck.haltIt()
-    //}
-    //when (
-    //  up.isValid
-    //  && myOtherThrowItCond
-    //  && myBufPushStm.instrCnt.myPsIdBubble(1)
-    //) {
-    //}
-    //--------
-
-    //switch (
-    //  (
-    //    myOtherFlushCondMost.head
-    //    && (
-    //      //LcvOrR(myPopValidVec)
-    //      //&& myDuplOrThrowFindFirst._1
-    //      //myDuplOrThrowFindFirst._1
-    //      LcvAndR(myPopValidVec)
-    //      && myBufPop(myDuplOrThrowFindFirst._2).valid
-    //    )
-    //  )
-    //  ## (
-    //    myDuplOrThrowFindFirst._2
-    //  )
-    //) {
-    //  for (idx <- 0 until (1 << myDuplOrThrowFindFirst._2.getWidth)) {
-    //    if (idx < myBufPop.size) {
-    //      is (
-    //        (1 << myDuplOrThrowFindFirst._2.getWidth)
-    //        | idx
-    //      ) {
-    //        myBufPop(idx).ready := True
-    //        cScoreboardCheck.throwIt()
-    //      }
-    //    }
-    //  }
-    //  default {
-    //  }
-    //}
-
-    //when (
-    //  up.isValid
-    //  && myOtherFlushCondMost.head
-    //  && myThrowItCond
-    //  && LcvAndR(myPopValidVec)
-    //) {
-    //  cScoreboardCheck.throwIt()
-    //}
-
-
-    //when (
-    //  //!myOtherFlushCondMost
-    //  //&& !LcvOrR(myPopValidVec)
-    //  //&& myThrowItCond
-    //  !LcvOrR(myPopValidVec)
-    //  && myThrowItCond
-    //) {
-    //  cScoreboardCheck.throwIt()
-    //}
-
-    //when (
-    //  rScoreboardFlushState.asBits(ScoreboardFlushState.FLUSH.position)
-    //  && !myInFlushCond(3)
-    //) {
-    //  doSendBubbleMainMost(
-    //    myPsIdBubble=Some(myNonFwdHazardCheckVec.orR),
-    //    myPsIdOtherBubble=Some(True),
-    //    myPsIdFwdBubble=Some(myFwdHazardCheckVec.orR),
-    //    myInFlushCond=None
-    //  )
-    //}
-
-    //switch (rScoreboardFlushState) {
-    //  is (ScoreboardFlushState.IDLE) {
-    //    //when (
-    //    //  myNonFwdHazardCheckVec.orR
-    //    //  || myFwdHazardCheckVec.orR
-    //    //  || myReducedFwdTagAllocVec.asBits.andR
-    //    //  || myReducedNonFwdTagAllocVec.asBits.andR
-    //    //  || myInFlushCond(2)
-    //    //) {
-    //    //  doSendBubbleMainMost(
-    //    //    myPsIdBubble=Some(myNonFwdHazardCheckVec.orR),
-    //    //    myPsIdOtherBubble=Some(True),
-    //    //    myPsIdFwdBubble=Some(myFwdHazardCheckVec.orR),
-    //    //    myInFlushCond=Some(myInFlushCond(2))//None
-    //    //  )
-    //    //}
-    //  }
-    //  is (ScoreboardFlushState.FLUSH) {
-    //    // This uses the same logic as for the in-order scheduling!
-    //    when (
-    //      !myInFlushCond(3)
-    //      && !myReducedFwdTagAllocVec.asBits.orR
-    //      && !myReducedNonFwdTagAllocVec.asBits.orR
-    //    ) {
-    //      rScoreboardFlushState := ScoreboardFlushState.IDLE
-    //    }
-    //    //when (!myInFlushCond(3)) {
-    //    //  doSendBubbleMainMost(
-    //    //    myPsIdBubble=Some(myNonFwdHazardCheckVec.orR),
-    //    //    myPsIdOtherBubble=Some(True),
-    //    //    myPsIdFwdBubble=Some(myFwdHazardCheckVec.orR),
-    //    //    myInFlushCond=None
-    //    //  )
-    //    //}
-    //    upPayload(1).instrCnt.myPsIdInFlushBubble.foreach(item => {
-    //      item := myInFlushCond(3)
-    //    })
-    //  }
-    //}
-
     updateGprTagVecEtc(
       somePayload=upPayload(1),
-      //someFwdTag=(
-      //  upPayload(1).reorderBufIdx
-      //  //RegNextWhen(
-      //  //  myOooRdBuf.io.push.reorderBufIdx,
-      //  //  cond=myOooRdBuf.io.push.fire,
-      //  //  init=(
-      //  //    (myOooRdBuf.io.push.reorderBufIdx.getZero.asSInt - 1).asUInt
-      //  //  ),
-      //  //)
-      //),
-      //someNonFwdTag=(
-      //  upPayload(1).reorderBufIdx
-      //  //RegNextWhen(
-      //  //  myOooRdBuf.io.push.reorderBufIdx,
-      //  //  cond=myOooRdBuf.io.push.fire,
-      //  //  init=(
-      //  //    (myOooRdBuf.io.push.reorderBufIdx.getZero.asSInt - 1).asUInt
-      //  //  ),
-      //  //)
-      //),
     )
   }
 
@@ -7188,34 +6843,9 @@ case class SnowHousePipeStageScoreboardCheck(
                   //rMyGprTagVec(idx).tag := myTempFwdTag
                 }
               } else {
-                //rMyFwdGprTagVec(idx).tag := (
-                //  //RegNext(
-                //  //  RegNext(myTempFwdTag, init=myTempFwdTag.getZero)
-                //  //)
-                //  //myTempFwdTag
-                //  //RegNext(somePayload.reorderBufIdx)
-                //  somePayload.reorderBufIdx
-                //  //someFwdTag
-                //)
                 rMyGprTagVec(idx).fwdTag := (
-                  //RegNext(
-                  //  RegNext(myTempFwdTag, init=myTempFwdTag.getZero)
-                  //)
-                  //myTempFwdTag
-                  //RegNext(somePayload.reorderBufIdx)
                   somePayload.reorderBufIdx
-                  //someFwdTag
                 )
-
-                //if (cfg.optRegRename) {
-                //  somePayload.renamedGprIdxVec.last := (
-                //    Cat(
-                //      False,
-                //      myTempFwdTag,
-                //    ).asUInt
-                //    + cfg.numRenamedGprs
-                //  )
-                //}
               }
               //--------
             }
@@ -7309,16 +6939,6 @@ case class SnowHousePipeStageScoreboardCheck(
                   //)
                   //someNonFwdTag
                 )
-
-                //if (cfg.optRegRename) {
-                //  somePayload.renamedGprIdxVec.last := (
-                //    Cat(
-                //      True,
-                //      myTempNonFwdTag,
-                //    ).asUInt
-                //    + cfg.numRenamedGprs
-                //  )
-                //}
               }
             }
           }
@@ -7328,54 +6948,6 @@ case class SnowHousePipeStageScoreboardCheck(
           }
         }
       }
-
-      //if (
-      //  cfg.optRegRename
-      //  && jdx == 1
-      //) {
-      //  for (kdx <- 0 until cfg.regFileCfg.modRdPortCnt) {
-      //    switch (
-      //      myLeftGprIdxVec(kdx)
-      //    ) {
-      //      for (idx <- 0 until cfg.numRenamedGprs) {
-      //        if (
-      //          !cfg.myHaveZeroReg
-      //          || idx != 0
-      //        ) {
-      //          is (idx) {
-      //            switch (
-      //              rMyNonFwdGprTagVec(idx).fire
-      //              ## rMyFwdGprTagVec(idx).fire
-      //            ) {
-      //              is (M"1-") {
-      //                somePayload.renamedGprIdxVec(kdx) := (
-      //                  Cat(
-      //                    True,
-      //                    rMyNonFwdGprTagVec(idx).tag
-      //                  ).asUInt
-      //                  + cfg.numRenamedGprs
-      //                )
-      //              }
-      //              is (M"01") {
-      //                somePayload.renamedGprIdxVec(kdx) := (
-      //                  Cat(
-      //                    False,
-      //                    rMyFwdGprTagVec(idx).tag
-      //                  ).asUInt
-      //                  + cfg.numRenamedGprs
-      //                )
-      //              }
-      //            }
-      //          }
-      //        }
-      //      }
-      //      if (cfg.myHaveZeroReg) {
-      //        default {
-      //        }
-      //      }
-      //    }
-      //  }
-      //}
     }
 
     //when (
@@ -7488,513 +7060,7 @@ case class SnowHousePipeStageScoreboardCheck(
 // 5 --011111
 // 6 -0111111
 // 7 01111111
-
-
-  //switch (
-  //  (
-  //    up.isFiring
-  //    && !myInFlushCond(0)
-  //    && (
-  //      //upPayload(1).splitOp.opIsMemAccess
-  //      upPayload(1).splitOp.opIsNonFwd
-  //    )
-  //    && !myShouldIgnoreInstr
-  //  )
-  //  //## Bitscan(
-  //  //  //~rNonFwdTagAllocVec.asBits.asUInt
-  //  //  ~myReducedNonFwdTagAllocVec.asBits.asUInt
-  //  //)
-  //  ## myReducedNonFwdTagAllocVec.asBits.asUInt
-  //) {
-  //  val size = myReducedNonFwdTagAllocVec.size
-  //  for (idx <- 0 until size) {
-  //    is (MaskedLiteral(
-  //      "1"
-  //      + ("-" * (size - idx - 1) + "0" + ("1" * idx))
-  //      //--------
-  //      // BEGIN: old `Bitscan(~x)` free list search
-  //      //"1"
-  //      //+ ("-" * (size - idx - 1) + "1" + ("0" * idx))
-  //      //--------
-  //    )) {
-  //      // fast-ish (regarding fmax) search to implement the free list
-  //      // search
-  //      myTempNonFwdTag := idx + 1
-  //      rNonFwdTagAllocVec(idx + 1) := True
-  //    }
-  //  }
-  //  default {
-  //    myTempNonFwdTag := 0x0
-  //  }
-  //}
-
-
-  //switch (
-  //  //io.issue.ready
-  //  (
-  //    up.isFiring
-  //    && !myInFlushCond(1)
-  //    && (
-  //      //!upPayload(1).splitOp.opIsMemAccess
-  //      !upPayload(1).splitOp.opIsNonFwd
-  //    )
-  //    && !myShouldIgnoreInstr
-  //  )
-  //  //## Bitscan(
-  //  //  //~rFwdTagAllocVec.asBits.asUInt
-  //  //  ~myReducedFwdTagAllocVec.asBits.asUInt
-  //  //)
-  //  ## myReducedFwdTagAllocVec.asBits.asUInt
-  //) {
-  //  val size = myReducedFwdTagAllocVec.size
-  //  for (idx <- 0 until size) {
-  //    is (MaskedLiteral(
-  //      //--------
-  //      "1"
-  //      + ("-" * (size - idx - 1) + "0" + ("1" * idx))
-  //      //--------
-  //      // BEGIN: old `Bitscan(~x)` free list search
-  //      //"1"
-  //      //+ ("-" * (size - idx - 1) + "1" + ("0" * idx))
-  //      //--------
-  //    )) {
-  //      // fast-ish (regarding fmax) search to implement the free list
-  //      // search
-  //      myTempFwdTag := idx + 1
-  //      rFwdTagAllocVec(idx + 1) := True
-  //    }
-  //  }
-  //  default {
-  //    myTempFwdTag := 0x0
-  //  }
-  //}
-
-  //val rNonFwdWakeUpVec = Vec.fill(cfg.numRenamedGprs)(
-  //  Reg(Bool(), init=False)
-  //)
-  //val rFwdWakeUpVec = Vec.fill(cfg.numRenamedGprs)(
-  //  Reg(Bool(), init=False)
-  //)
-
-  //val rNonFwdWakeUpVec = Vec.fill(cfg.numRenamedGprs)(
-  //  Reg(Bool(), init=False)
-  //)
-  //val rFwdWakeUpVec = Vec.fill(cfg.numRenamedGprs)(
-  //  Reg(Bool(), init=False)
-  //)
-  //for (idx <- 0 until cfg.numRenamedGprs) {
-  //  when (
-  //    //up.isFiring
-  //    down.isFiring
-  //    && rMyFwdGprTagVec(idx).fire
-  //    && !rMyFwdGprTagVec(idx).cnt.msb
-  //  ) {
-  //    rMyFwdGprTagVec(idx).cnt := (
-  //      rMyFwdGprTagVec(idx).cnt - 1
-  //    )
-  //  }
-
-  //  when (
-  //    rMyFwdGprTagVec(idx).fire
-  //    && (
-  //      (
-  //        myScoreboardCommitStm.fire
-  //        && myScoreboardCommitStm.opIsFwd
-  //        && myScoreboardCommitStm.myFwdValid
-  //        && (
-  //          rMyFwdGprTagVec(idx).tag
-  //          === myScoreboardCommitStm.fwdTag
-  //        )
-  //      )
-  //      || (
-  //        myScoreboardBubbleRetireStm.fire
-  //        && myScoreboardBubbleRetireStm.opIsFwd
-  //        && (
-  //          rMyFwdGprTagVec(idx).tag
-  //          === myScoreboardBubbleRetireStm.fwdTag
-  //        )
-  //      )
-  //    )
-  //    //&& !rMyFwdGprTagVec(idx).wakeUp
-  //  ) {
-  //    //rFwdTagAllocVec(myScoreboardCommitStm.fwdTag) := False
-  //    rMyFwdGprTagVec(idx).valid := False
-  //    //rMyFwdGprTagVec(idx).cnt := (
-  //    //  cfg.optForFmaxPsExFwdSize - 2
-  //    //)
-  //    //rFwdWakeUpVec(idx) := True
-  //    //rMyFwdGprTagVec(idx).wakeUp := True
-  //  }
-
-  //  //when (rMyFwdGprTagVec(idx).wakeUp) {
-  //  //  rMyFwdGprTagVec(idx).wakeUp := False
-  //  //  rMyFwdGprTagVec(idx).valid := False
-  //  //}
-  //  when (
-  //    rMyNonFwdGprTagVec(idx).fire
-  //    && (
-  //      (
-  //        myScoreboardCommitStm.fire
-  //        && myScoreboardCommitStm.myNonFwdValid
-  //        && (
-  //          rMyNonFwdGprTagVec(idx).tag
-  //          === myScoreboardCommitStm.nonFwdTag
-  //        )
-  //      )
-  //      || (
-  //        myScoreboardBubbleRetireStm.fire
-  //        && myScoreboardBubbleRetireStm.myNonFwdValid
-  //        && (
-  //          rMyNonFwdGprTagVec(idx).tag
-  //          === myScoreboardBubbleRetireStm.nonFwdTag
-  //        )
-  //      )
-  //    )
-  //    //&& !rMyNonFwdGprTagVec(idx).wakeUp
-  //  ) {
-  //    ////rNonFwdTagAllocVec(myScoreboardCommitStm.fwdTag) := False
-  //    rMyNonFwdGprTagVec(idx).valid := False
-  //    //rNonFwdWakeUpVec(idx) := True
-  //    //rMyNonFwdGprTagVec(idx).wakeUp := True
-  //  }
-
-  //  //when (rMyNonFwdGprTagVec(idx).wakeUp) {
-  //  //  rMyNonFwdGprTagVec(idx).wakeUp := False
-  //  //  rMyNonFwdGprTagVec(idx).valid := False
-  //  //}
-  //}
-
   //--------
-  //switch (
-  //  (
-  //    myScoreboardCommitStm.fire
-  //    && myScoreboardCommitStm.opIsFwd
-  //    //&& myScoreboardCommitStm.myFwdValid
-  //  )
-  //  ## (
-  //    myScoreboardCommitStm.fwdTag
-  //  )
-  //) {
-  //  for (
-  //    //idx <- 0 until (1 << myScoreboardCommitStm.fwdTag.getWidth)
-  //    idx <- 0 until cfg.optScoreboardNumTagsPerKind
-  //  ) {
-  //    is (
-  //      (1 << myScoreboardCommitStm.fwdTag.getWidth)
-  //      | idx
-  //    ) {
-  //      // needed because the tag stored in `rMyFwdGprTagVec` gets
-  //      // overwritten sometimes by a "can-be-forwarded-from"
-  //      // instruction writing to the same register!
-  //      rFwdTagAllocVec(idx) := False
-  //      //rFwdTagAllocWakeUpVec(idx) := True
-  //    }
-  //  }
-  //  default {
-  //  }
-  //}
-  //switch (
-  //  (
-  //    myScoreboardBubbleRetireStm.fire
-  //    && myScoreboardBubbleRetireStm.opIsFwd
-  //    //&& myScoreboardBubbleRetireStm.myFwdValid
-  //  )
-  //  ## (
-  //    myScoreboardBubbleRetireStm.fwdTag
-  //  )
-  //) {
-  //  for (
-  //    //idx <- 0 until (1 << myScoreboardBubbleRetireStm.fwdTag.getWidth)
-  //    idx <- 0 until cfg.optScoreboardNumTagsPerKind
-  //  ) {
-  //    is (
-  //      (1 << myScoreboardBubbleRetireStm.fwdTag.getWidth)
-  //      | idx
-  //    ) {
-  //      // Bubbles being retired means we need to clear our tag
-  //      // allocations used for those bubbles!
-  //      rFwdTagAllocVec(idx) := False
-  //      //rFwdTagAllocWakeUpVec(idx) := True
-  //    }
-  //  }
-  //  default {
-  //  }
-  //}
-  //for (idx <- 0 until rFwdTagAllocVec.size) {
-  //  when (rFwdTagAllocWakeUpVec(idx)) {
-  //    rFwdTagAllocWakeUpVec(idx) := False
-  //    rFwdTagAllocVec(idx) := False
-  //  }
-  //}
-  //--------
-  //switch (
-  //  (
-  //    myScoreboardCommitStm.fire
-  //    //&& myScoreboardCommitStm.opIsFwd
-  //    && myScoreboardCommitStm.myNonFwdValid
-  //  )
-  //  ## (
-  //    myScoreboardCommitStm.nonFwdTag
-  //  )
-  //) {
-  //  for (
-  //    //idx <- 0 until (1 << myScoreboardCommitStm.nonFwdTag.getWidth)
-  //    idx <- 0 until cfg.optScoreboardNumTagsPerKind
-  //  ) {
-  //    is (
-  //      (1 << myScoreboardCommitStm.nonFwdTag.getWidth)
-  //      | idx
-  //    ) {
-  //      rNonFwdTagAllocVec(idx) := False
-  //      //rNonFwdTagAllocWakeUpVec(idx) := True
-  //    }
-  //  }
-  //  default {
-  //  }
-  //}
-  //switch (
-  //  (
-  //    myScoreboardBubbleRetireStm.fire
-  //    //&& myScoreboardBubbleRetireStm.opIsFwd
-  //    && myScoreboardBubbleRetireStm.myNonFwdValid
-  //  )
-  //  ## (
-  //    myScoreboardBubbleRetireStm.nonFwdTag
-  //  )
-  //) {
-  //  for (
-  //    //idx <- 0 until (1 << myScoreboardBubbleRetireStm.nonFwdTag.getWidth)
-  //    idx <- 0 until cfg.optScoreboardNumTagsPerKind
-  //  ) {
-  //    is (
-  //      (1 << myScoreboardBubbleRetireStm.nonFwdTag.getWidth)
-  //      | idx
-  //    ) {
-  //      // Bubbles being retired means we need to clear our tag
-  //      // allocations used for those bubbles!
-  //      rNonFwdTagAllocVec(idx) := False
-  //      //rNonFwdTagAllocWakeUpVec(idx) := True
-  //    }
-  //  }
-  //  default {
-  //  }
-  //}
-  //for (idx <- 0 until rNonFwdTagAllocVec.size) {
-  //  when (rNonFwdTagAllocWakeUpVec(idx)) {
-  //    rNonFwdTagAllocWakeUpVec(idx) := False
-  //    rNonFwdTagAllocVec(idx) := False
-  //  }
-  //}
-  //--------
-
-  //for (jdx <- 0 until 2) {
-  //  val myFwdCondMsbMost = (
-  //    (
-  //      up.isFiring
-  //      //down.isFiring
-  //      && !myInFlushCond(0)//shouldClearExtraDecodeInfo
-  //      //&& !myNonFwdHazardCheckVec.orR
-  //      ////&& !myFwdHazardCheckVec.orR
-  //      && (
-  //        //!upPayload(1).splitOp.opIsMemAccess
-  //        !upPayload(1).splitOp.opIsNonFwd
-  //      )
-  //      && !myShouldIgnoreInstr
-  //    )
-  //  )
-  //  val myFwdCond = (
-  //    (
-  //      if (!doOooIssue) (
-  //        myFwdCondMsbMost
-  //        && !myNonFwdHazardCheckVec.orR
-  //      ) else (
-  //        myFwdCondMsbMost
-  //      )
-  //    )
-  //    ## myLeftGprIdxVec.last
-  //  )
-  //  switch (
-  //    if (jdx == 0) (
-  //      myFwdCond
-  //    ) else (
-  //      //RegNext(
-  //        //RegNext(myFwdCond, init=myFwdCond.getZero)
-  //      //  init=False
-  //      //)
-  //      myFwdCond
-  //    )
-  //  ) {
-  //    for (idx <- 0 until cfg.numRenamedGprs) {
-  //      if (
-  //        !cfg.myHaveZeroReg
-  //        || idx != 0
-  //      ) {
-  //        is (
-  //          (1 << log2Up(cfg.numRenamedGprs))
-  //          | idx
-  //        ) {
-  //          if (jdx == 0) {
-  //            rMyFwdGprTagVec(idx).valid := True
-  //            when (!rMyFwdGprTagVec(idx).fire) {
-  //              rMyFwdGprTagVec(idx).cnt := (
-  //                cfg.optForFmaxPsExFwdSize - 3//2//1//2//3//2//1
-  //              )
-  //              //rMyFwdGprTagVec(idx).tag := myTempFwdTag
-  //            }
-  //          } else {
-  //            rMyFwdGprTagVec(idx).tag := (
-  //              //RegNext(
-  //              //  RegNext(myTempFwdTag, init=myTempFwdTag.getZero)
-  //              //)
-  //              myTempFwdTag
-  //            )
-
-  //            //if (cfg.optRegRename) {
-  //            //  upPayload(1).renamedGprIdxVec.last := (
-  //            //    Cat(
-  //            //      False,
-  //            //      myTempFwdTag,
-  //            //    ).asUInt
-  //            //    + cfg.numRenamedGprs
-  //            //  )
-  //            //}
-  //          }
-  //        }
-  //      }
-  //    }
-  //    if (cfg.myHaveZeroReg) {
-  //      default {
-  //      }
-  //    }
-  //  }
-
-  //  val myNonFwdCondMsbMost = (
-  //    (
-  //      up.isFiring
-  //      //down.isFiring
-  //      && !myInFlushCond(1)//shouldClearExtraDecodeInfo
-  //      //&& !myNonFwdHazardCheckVec.orR
-  //      ////&& !myFwdHazardCheckVec.orR
-  //      && (
-  //        //upPayload(1).splitOp.opIsMemAccess
-  //        upPayload(1).splitOp.opIsNonFwd
-  //      )
-  //      && !myShouldIgnoreInstr
-  //    )
-  //  )
-  //  val myNonFwdCond = (
-  //    (
-  //      if (!doOooIssue) (
-  //        myNonFwdCondMsbMost
-  //        && !myNonFwdHazardCheckVec.orR
-  //      ) else (
-  //        myNonFwdCondMsbMost
-  //      )
-  //    )
-  //    ## myLeftGprIdxVec.last
-  //  )
-
-  //  switch (
-  //    if (jdx == 0) (
-  //      myNonFwdCond
-  //    ) else (
-  //      //RegNext(
-  //      //  RegNext(myNonFwdCond, init=myNonFwdCond.getZero)
-  //      //)
-  //      myNonFwdCond
-  //    )
-  //  ) {
-  //    for (idx <- 0 until cfg.numRenamedGprs) {
-  //      if (
-  //        !cfg.myHaveZeroReg
-  //        || idx != 0
-  //      ) {
-  //        is (
-  //          (1 << log2Up(cfg.numRenamedGprs))
-  //          | idx
-  //        ) {
-  //          if (jdx == 0) {
-  //            rMyNonFwdGprTagVec(idx).valid := True
-  //          } else {
-  //            rMyNonFwdGprTagVec(idx).tag := (
-  //              //RegNext(
-  //              //  RegNext(myTempNonFwdTag, init=myTempNonFwdTag.getZero)
-  //              //)
-  //              myTempNonFwdTag
-  //            )
-
-  //            //if (cfg.optRegRename) {
-  //            //  upPayload(1).renamedGprIdxVec.last := (
-  //            //    Cat(
-  //            //      True,
-  //            //      myTempNonFwdTag,
-  //            //    ).asUInt
-  //            //    + cfg.numRenamedGprs
-  //            //  )
-  //            //}
-  //          }
-  //        }
-  //      }
-  //    }
-  //    if (cfg.myHaveZeroReg) {
-  //      default {
-  //      }
-  //    }
-  //  }
-
-  //  //if (
-  //  //  cfg.optRegRename
-  //  //  && jdx == 1
-  //  //) {
-  //  //  for (kdx <- 0 until cfg.regFileCfg.modRdPortCnt) {
-  //  //    switch (
-  //  //      myLeftGprIdxVec(kdx)
-  //  //    ) {
-  //  //      for (idx <- 0 until cfg.numRenamedGprs) {
-  //  //        if (
-  //  //          !cfg.myHaveZeroReg
-  //  //          || idx != 0
-  //  //        ) {
-  //  //          is (idx) {
-  //  //            switch (
-  //  //              rMyNonFwdGprTagVec(idx).fire
-  //  //              ## rMyFwdGprTagVec(idx).fire
-  //  //            ) {
-  //  //              is (M"1-") {
-  //  //                upPayload(1).renamedGprIdxVec(kdx) := (
-  //  //                  Cat(
-  //  //                    True,
-  //  //                    rMyNonFwdGprTagVec(idx).tag
-  //  //                  ).asUInt
-  //  //                  + cfg.numRenamedGprs
-  //  //                )
-  //  //              }
-  //  //              is (M"01") {
-  //  //                upPayload(1).renamedGprIdxVec(kdx) := (
-  //  //                  Cat(
-  //  //                    False,
-  //  //                    rMyFwdGprTagVec(idx).tag
-  //  //                  ).asUInt
-  //  //                  + cfg.numRenamedGprs
-  //  //                )
-  //  //              }
-  //  //            }
-  //  //          }
-  //  //        }
-  //  //      }
-  //  //      if (cfg.myHaveZeroReg) {
-  //  //        default {
-  //  //        }
-  //  //      }
-  //  //    }
-  //  //  }
-  //  //}
-  //}
-
-  //down(pScoreboardCheck).splitOp.opIsNonFwd := (
-  //  //upPayload(1).splitOp.opIsMemAccess
-  //  upPayload(1).splitOp.opIsNonFwd
-  //)
 }
 
 //object Bitscan {
@@ -8253,49 +7319,11 @@ case class SnowHousePipeStagePreFwd(
     )
   }
   outp.branchTgtBufElem(1).srcRegPc := outp.laggingRegPc
-
-  //outp.branchPredictReplaceBtbElemMost := (
-  //  //outp.branchPredictTkn
-  //  ////RegNextWhen(
-  //  ////  next=outp.branchPredictTkn,
-  //  ////  cond=link.up.isFiring,
-  //  ////  init=outp.branchPredictTkn.getZero,
-  //  ////)
-  //  ////&& upPayload(0).branchTgtBufElem(0).fire
-
-  //  //&& 
-  //  outp.branchTgtBufElem(0).fire
-  //  && outp.branchTgtBufElem(1).fire
-  //  && !outp.branchTgtBufElem(1).dontPredict
-
-  //  //&& outp.btbElemBranchKind(1).asBits(1)
-  //  && (
-  //    !LcvFastCmpEq(
-  //      left=outp.branchTgtBufElem(0).srcRegPc(cfg.mySrcRegPcCmpEqRange),
-  //      right=outp.branchTgtBufElem(1).srcRegPc(cfg.mySrcRegPcCmpEqRange),
-  //      cmpEqIo=null,
-  //      optDsp=false,
-  //      optReg=false,
-  //    )._1
-  //    //(
-  //    //  outp.branchTgtBufElem(0).srcRegPc(
-  //    //    cfg.mySrcRegPcCmpEqRange
-  //    //  ) =/= outp.branchTgtBufElem(1).srcRegPc(
-  //    //    cfg.mySrcRegPcCmpEqRange
-  //    //  )
-  //    //)
-  //    //|| (
-  //    //  outp.branchTgtBufElem(0).dstRegPc
-  //    //  =/= outp.branchTgtBufElem(1).srcRegPc
-  //    //)
-  //  )
-  //)
   
   if (cfg.irqCfg != None) {
     outp.takeIrq := False
   }
   outp.irqIraRegPc.head := (
-    //outp.laggingRegPc
     Cat(
       (
         outp.laggingRegPc(
@@ -8307,16 +7335,8 @@ case class SnowHousePipeStagePreFwd(
     ).asUInt
   )
   if (!cfg.useLcvDataBus) {
-    //outp.irqIraRegPc.last := (
-    //  outp.laggingRegPc
-    //)
   } else {
-    //for (idx <- 0 until outp.irqIraRegPc
-    //outp.irqIraRegPc.head := (
-    //  outp.laggingRegPc
-    //)
     outp.irqIraRegPc.last := (
-      //outp.laggingRegPc + cfg.instrSizeBytes
       Cat(
         (
           outp.laggingRegPc(
@@ -8332,17 +7352,10 @@ case class SnowHousePipeStagePreFwd(
   case class MyFwdInfo(
   ) extends Bundle {
     val valid = Bool()
-    //val data = UInt(cfg.mainWidth bits)
     val addr = UInt(log2Up(
-      //cfg.regFileCfg.wordCountArr(0)
       cfg.numRenamedGprs
     ) bits)
-    //val isLoadEtc = Bool() // TODO: atomics that read from the bus/mem
-    //val memAccessForceToZero = Bool()
     val branchMispredictEtcForceToZero = Bool()
-    //val anyForceToZero = Bool()
-    //val instrResultInPsWb = Bool()
-    //val myFwdIdx = UInt(log2Up(cfg.optForFmaxPsExFwdSize) bits)
   }
 
   val myForFmaxFwdArea = (
@@ -8351,52 +7364,11 @@ case class SnowHousePipeStagePreFwd(
     val rMyPsExSetPcState = (
       Reg(Bool(), init=False)
     )
-    //val rMySavedPsExSetPcReorderBufIdx = (
-    //  cfg.optScoreboard
-    //) generate (
-    //  Reg(
-    //    cloneOf(psExSetPc.reorderBufIdx),
-    //    //init=psExSetPc.reorderBufIdx.getZero
-    //  )
-    //)
-
-    //val myTempReorderBufIdx = (
-    //  cfg.optScoreboard
-    //) generate (
-    //  outp.instrCnt.scoreboardCheckPayload.reorderBufIdx
-    //)
-
-    //if (cfg.optScoreboard) {
-    //  myTempReorderBufIdx := (
-    //    RegNext(
-    //      myTempReorderBufIdx,
-    //      init=myTempReorderBufIdx.getZero
-    //    )
-    //  )
-    //}
-
 
     when (!rMyPsExSetPcState) {
       when (psExSetPc.fire) {
-        //if (cfg.optScoreboard) {
-        //  //rMySavedPsExSetPcReorderBufIdx := psExSetPc.reorderBufIdx
-        //  myTempReorderBufIdx := psExSetPc.reorderBufIdx
-        //}
         rMyPsExSetPcState := True
       } otherwise {
-        //if (cfg.optScoreboard) {
-        //  when (
-        //    upIsFiring
-        //    && !outp.instrCnt.myScoreboardPsWbBubbleMost(0)
-        //  ) {
-        //    myTempReorderBufIdx := (
-        //      RegNext(
-        //        myTempReorderBufIdx,
-        //        init=myTempReorderBufIdx.getZero
-        //      ) + 1
-        //    )
-        //  }
-        //}
       }
     } otherwise {
       when (
@@ -8404,80 +7376,14 @@ case class SnowHousePipeStagePreFwd(
         && outp.regPcSetItCnt(0).lsb
       ) {
         rMyPsExSetPcState := False
-
-        //if (cfg.optScoreboard) {
-        //  myTempReorderBufIdx := (
-        //    RegNext(
-        //      myTempReorderBufIdx,
-        //      init=myTempReorderBufIdx.getZero
-        //    ) + 1
-        //  )
-        //}
       }
-      //if (cfg.optScoreboard) {
-      //  when (
-      //    upIsFiring
-      //    && outp.regPcSetItCnt(0).lsb
-      //    && !outp.instrCnt.myScoreboardPsWbBubbleMost(1)
-      //  ) {
-      //    myTempReorderBufIdx := (
-      //      RegNext(
-      //        myTempReorderBufIdx,
-      //        init=myTempReorderBufIdx.getZero
-      //      ) + 1
-      //    )
-      //  }
-      //}
     }
 
-    //val rSavedMemAccVec = (
-    //  //Vec.fill(cfg.optForFmaxPsExFwdSize)(
-    //    Vec.fill(cfg.numGprs)(
-    //      Reg(Bool(), init=False)
-    //    )
-    //    //Reg(UInt(cfg.numGprs bits))
-    //    //init(0x0)
-    //  //)
-    //)
-    //for (idx <- 0 until cfg.numGprs) {
-    //  when (
-    //    outp.gprIsNonZeroVec.last.last
-    //    //&& outp.calcForFmaxFwdValidMost(
-    //    //  someShouldIgnoreInstr=(
-    //    //    !rMyPsExSetPcState
-    //    //    //&& !psExSetPc.fire
-    //    //  ),
-    //    //  someNodeIsFiring=upIsFiring,
-    //    //  inPsEx=false
-    //    //)
-    //    && (
-    //      !rMyPsExSetPcState
-    //      || outp.regPcSetItCnt(1).lsb
-    //    )
-    //    && !outp.instrCnt.myPsIdBubble.head
-    //    && outp.gprIdxVec.last === idx
-    //    && upIsFiring
-    //  ) {
-    //    // TODO: might need to use a `History` here, with one bit per
-    //    // register, but not sure since the pipeline is filled with
-    //    // bubbles when 
-    //    rSavedMemAccVec(idx) := (
-    //      outp.splitOp.opIsMemAccess
-    //    )
-    //  }
-    //}
-
-
-    val rSavedMostRecentGprWriteWasMemAccess = {
+    val rSavedMostRecentGprWriteWasNonFwd = {
       val temp = Reg(UInt(cfg.numRenamedGprs bits))
       temp.init(temp.getZero)
       temp
     }
-    //val rSavedMostRecentGprWriteWasPsWbWrPulse = {
-    //  val temp = Reg(UInt(cfg.numGprs bits))
-    //  temp.init(temp.getZero)
-    //  temp
-    //}
     val myTempSaveOutpCondMost = (
       upIsFiring
       && !outp.instrCnt.myPsIdBubble.last
@@ -8485,9 +7391,7 @@ case class SnowHousePipeStagePreFwd(
     val myTempSaveOutpCond = (
       myTempSaveOutpCondMost
       && (
-        //!outp.inpDecodeExt.last.opIsMemAccess.head
         !outp.inpDecodeExt.last.opIsNonFwd
-        //|| outp.instrCnt.myPsIdFwdBubble.head
         && !outp.instrCnt.myPsIdFwdBubble.head
       )
     )
@@ -8505,7 +7409,7 @@ case class SnowHousePipeStagePreFwd(
         || outp.regPcSetItCnt(1).lsb
       )
     ) {
-      rSavedMostRecentGprWriteWasMemAccess(
+      rSavedMostRecentGprWriteWasNonFwd(
         outp.renamedGprIdxVec.last
       ) := (
         //outp.splitOp.opIsMemAccess
@@ -8513,185 +7417,12 @@ case class SnowHousePipeStagePreFwd(
       )
     }
 
-    //val stickyFwdRegFileWrPulseVec = (
-    //  Vec.fill(cfg.regFileCfg.modRdPortCnt)(
-    //    Flow(cloneOf(forFmaxRegFileWrPulseArr(0).data))
-    //  )
-    //)
-    //stickyFwdRegFileWrPulseVec := (
-    //  RegNext(
-    //    stickyFwdRegFileWrPulseVec,
-    //    init=stickyFwdRegFileWrPulseVec.getZero
-    //  )
-    //)
-
-    //for (idx <- 0 until cfg.regFileCfg.modRdPortCnt) {
-    //  //when (
-    //  //  RegNext(
-    //  //    //upIsFiring,//cLink.up.isFiring,
-    //  //    (
-    //  //      myTempSaveOutpCond
-    //  //      //&& (
-    //  //      //  (
-    //  //      //    !psExSetPc.fire
-    //  //      //    && !rMyPsExSetPcState
-    //  //      //  )
-    //  //      //  || outp.regPcSetItCnt(1).lsb
-    //  //      //)
-    //  //    ),
-    //  //    init=False
-    //  //  )
-    //  //  && (
-    //  //    (
-    //  //      !psExSetPc.fire
-    //  //      && !rMyPsExSetPcState
-    //  //    )
-    //  //    || outp.regPcSetItCnt(1).lsb
-    //  //  )
-    //  //) {
-    //  //  stickyFwdRegFileWrPulseVec(idx).valid := False
-    //  //}
-
-    //  //when (
-    //  //  forFmaxRegFileWrPulseArr(0).fire
-    //  //  && (
-    //  //    forFmaxRegFileWrPulseArr(0).addr 
-    //  //    === outp.gprIdxVec(idx)
-    //  //  )
-    //  //) {
-    //  //  stickyFwdRegFileWrPulseVec(idx).valid := True
-    //  //  stickyFwdRegFileWrPulseVec(idx).payload := (
-    //  //    forFmaxRegFileWrPulseArr(0).data
-    //  //  )
-    //  //}
-
-    //  switch (
-    //    (
-    //      forFmaxRegFileWrPulseArr(0).fire
-    //      && (
-    //        forFmaxRegFileWrPulseArr(0).addr
-    //        === outp.gprIdxVec(idx)
-    //      )
-    //    )
-    //    //stickyFwdRegFileWrPulseVec(idx).fire
-    //    ## (
-    //      RegNext(
-    //        //cLink.up.isFiring,
-    //        upIsFiring,
-    //        init=False
-    //      )
-    //      || rose(
-    //        //cLink.up.isValid
-    //        upIsValid
-    //      )
-    //    )
-    //  ) {
-    //    is (M"1-") {
-    //      outp.myExt(0).rdMemWord(idx) := (
-    //        forFmaxRegFileWrPulseArr(0).data
-    //        //stickyFwdRegFileWrPulseVec(idx).payload
-    //      )
-    //    }
-    //    is (M"01") {
-    //      outp.myExt(0).rdMemWord(idx) := (
-    //        inp.myExt(0).rdMemWord(idx)
-    //      )
-    //    }
-    //    default {
-    //      outp.myExt(0).rdMemWord(idx) := (
-    //        RegNext(
-    //          outp.myExt(0).rdMemWord(idx),
-    //          init=outp.myExt(0).rdMemWord(idx).getZero
-    //        )
-    //      )
-    //    }
-    //  }
-    //}
-
-    //when (
-    //  //myWrPulse
-    //  forFmaxRegFileWrPulseArr(0).fire
-    //) {
-    //}
-
-
-    //val stickyRegFileWrPulse = (
-    //  //Vec.fill(cfg.regFileCfg.modRdPortCnt)(
-    //    cloneOf(forFmaxRegFileWrPulseArr(0))
-    //  //)
-    //)
-    //stickyRegFileWrPulse := (
-    //  RegNext(
-    //    stickyRegFileWrPulse,
-    //    init=stickyRegFileWrPulse.getZero
-    //  )
-    //)
-    //when (
-    //  forFmaxRegFileWrPulseArr(0).fire
-    //  //&& (
-    //  //  forFmaxRegFileWrPulseArr(0).addr 
-    //  //  === outp.gprIdxVec(idx)
-    //  //)
-    //) {
-    //  stickyRegFileWrPulse := forFmaxRegFileWrPulseArr(0)
-    //}
-
-    //for (idx <- 0 until cfg.regFileCfg.modRdPortCnt) {
-    //  //when (
-    //  //  forFmaxRegFileWrPulseArr(0).fire
-    //  //  //&& (
-    //  //  //  forFmaxRegFileWrPulseArr(0).addr 
-    //  //  //  === outp.gprIdxVec(idx)
-    //  //  //)
-    //  //) {
-    //  //  stickyRegFileWrPulse(idx) := forFmaxRegFileWrPulseArr(0)
-    //  //}
-
-    //  switch (
-    //    (
-    //      stickyRegFileWrPulse.fire
-    //      && (
-    //        stickyRegFileWrPulse.addr === outp.gprIdxVec(idx)
-    //      )
-    //    )
-    //    ## (
-    //      RegNext(upIsFiring, init=False)
-    //      || rose(upIsValid)
-    //    )
-    //  ) {
-    //    is (M"1-") {
-    //      outp.myExt(0).rdMemWord(idx) := stickyRegFileWrPulse.data
-    //    }
-    //    is (M"01") {
-    //      outp.myExt(0).rdMemWord(idx) := inp.myExt(0).rdMemWord(idx)
-    //    }
-    //    default {
-    //      outp.myExt(0).rdMemWord(idx) := (
-    //        RegNext(
-    //          outp.myExt(0).rdMemWord(idx),
-    //          init=outp.myExt(0).rdMemWord(idx).getZero,
-    //        )
-    //      )
-    //    }
-    //  }
-    //}
-
     val myHistFwdInfo = {
       val temp = MyFwdInfo()
       temp.valid := (
-        //outp.myExt(0).modMemWordValid.last //ram.io.wrEn
-        //&& outp.gprIsNonZeroVec.last.last
-        //&& !myShouldIgnoreInstr(0)
-
         (
           outp.gprIsNonZeroVec.last.last
-          //|| (
-          //  outp.splitOp.opIsMemAccess
-          //  && outp.inpDecodeExt.last.memAccessKind.asBits(1)
-          //)
         )
-        //&& !outp.splitOp.opIsMemAccess
-        //&& !outp.instrCnt.myPsIdBubble.last
 
         && 
         (
@@ -8701,57 +7432,9 @@ case class SnowHousePipeStagePreFwd(
           )
           || outp.regPcSetItCnt(1).lsb
         )
-
-        //&& !temp.forceToZero
-        //&& outp.calcForFmaxFwdValidMost(
-        //  someShouldIgnoreInstr=(
-        //    !rMyPsExSetPcState
-        //    //&& !psExSetPc.fire
-        //  ),
-        //  someNodeIsFiring=upIsFiring,
-        //  inPsEx=false
-        //)
-        //&& outp.gprIsNonZeroVec.last.last
-        //&& (
-        //  (
-        //    //!psExSetPc.fire
-        //    //&& 
-        //    !rMyPsExSetPcState
-        //    && !psExSetPc.fire
-        //  )
-        //  || outp.regPcSetItCnt(1).lsb
-        //)
-        //&& !outp.instrCnt.myPsIdBubble.head
-        //&& (
-        //  !outp.splitOp.opIsMemAccess
-        //  || outp.inpDecodeExt.last.memAccessKind.asBits(1)
-        //)
-        //&& !outp.instrCnt.myPsIdBubble.last
       )
       //temp.data := outp.myExt(0).modMemWord //ram.io.wrData
       temp.addr := outp.renamedGprIdxVec.last
-
-      //val myTempMemAccessForcetoZero = (
-      //  outp.splitOp.opIsMemAccess
-      //  //&& !outp.inpDecodeExt.last.memAccessKind.asBits(1)
-      //)
-
-      //temp.memAccessForceToZero := (
-      //  //(
-      //  //  (
-      //  //    rMyPsExSetPcState
-      //  //    || psExSetPc.fire
-      //  //  )
-      //  //  && !outp.regPcSetItCnt(1).lsb
-      //  //)
-      //  //|| (
-      //  //  outp.instrCnt.myPsIdBubble.head
-      //  //)
-      //  (
-      //    outp.splitOp.opIsMemAccess
-      //    && !outp.inpDecodeExt.last.memAccessKind.asBits(1)
-      //  )
-      //)
 
       temp.branchMispredictEtcForceToZero := (
         (
@@ -8762,11 +7445,6 @@ case class SnowHousePipeStagePreFwd(
           && !outp.regPcSetItCnt(1).lsb
         )
       )
-      //temp.anyForceToZero := (
-      //  //False
-      //  temp.memAccessForceToZero
-      //  //|| temp.branchMispredictEtcForceToZero
-      //)
       val myTempHist = History(
         that=temp,
         length=(
@@ -8775,27 +7453,6 @@ case class SnowHousePipeStagePreFwd(
         ),
         when=(
           myTempSaveOutpCond
-          //upIsFiring
-          ////&& outp.gprIsNonZeroVec.last.last
-          //&& !outp.instrCnt.myPsIdBubble.last
-          ////&& (
-          ////  outp.gprIsNonZeroVec.last.last
-          ////)
-          //////&& (
-          //////  (
-          //////    //!psExSetPc.fire
-          //////    //&& 
-          //////    !rMyPsExSetPcState
-          //////    //&& !psExSetPc.fire
-          //////  )
-          //////  || outp.regPcSetItCnt(1).lsb
-          //////)
-          ////&& !outp.instrCnt.myPsIdBubble.last
-          //&& (
-          //  //!outp.splitOp.opIsMemAccess
-          //  !outp.inpDecodeExt.last.opIsMemAccess.head
-          //  //|| outp.inpDecodeExt.last.memAccessKind.asBits(1)
-          //)
         ),
         init=temp.getZero
       )
@@ -8820,74 +7477,8 @@ case class SnowHousePipeStagePreFwd(
           }
         }
       }
-      //for (idx <- 0 until myFwdInfoVec.size) {
-      //  when (
-      //    myTempMemAccessForcetoZero
-      //    && (
-      //      outp.gprIdxVec.last === myFwdInfoVec(idx).addr
-      //    )
-      //  ) {
-      //    myFwdInfoVec(idx).valid := False
-      //  }
-      //}
-
-      //when (
-      //  //(
-      //  //  !rMyPsExSetPcState
-      //  //  && !outp.regPcSetItCnt(2).lsb
-      //  //)
-      //  //|| (
-      //  //  outp.instrCnt.myPsIdBubble.last
-      //  //)
-      //  //|| (
-      //  //  outp.splitOp.opIsMemAccess
-      //  //  && !outp.inpDecodeExt.last.memAccessKind.asBits(1)
-      //  //)
-      //  //!temp.valid
-      //  //(
-      //  //  (
-      //  //    //!psExSetPc.fire
-      //  //    //&& 
-      //  //    !rMyPsExSetPcState
-      //  //    && !psExSetPc.fire
-      //  //  )
-      //  //  || outp.regPcSetItCnt(1).lsb
-      //  //)
-      //  //&& !outp.instrCnt.myPsIdBubble.head
-      //  //&& (
-      //  //  !outp.splitOp.opIsMemAccess
-      //  //  || outp.inpDecodeExt.last.memAccessKind.asBits(1)
-      //  //)
-      //  //!outp.calcForFmaxFwdValidMost(
-      //  //  someShouldIgnoreInstr=(
-      //  //    !rMyPsExSetPcState
-      //  //    //&& !psExSetPc.fire
-      //  //  ),
-      //  //  someNodeIsFiring=upIsFiring,
-      //  //  inPsEx=false
-      //  //)
-      //  ////&& outp.gprIsNonZeroVec.last.last
-      //  rMyPsExSetPcState
-      //  && !outp.regPcSetItCnt(1).lsb
-      //) {
-      //  myFwdInfoVec.foreach(item => {
-      //    item.valid := False
-      //  })
-      //}
-
       myFwdInfoVec
     }
-    //val myHistForFwdData = (
-    //  History(
-    //    that=(
-    //      ram.io.wrData
-    //    ),
-    //    length=(
-    //      cfg.optWrHistLength + 2,
-    //    ),
-    //    init=False
-    //  )
-    //)
     val myTempHistFwdValid = Vec.fill(
       cfg.regFileCfg.modRdPortCnt
     )(
@@ -8901,110 +7492,12 @@ case class SnowHousePipeStagePreFwd(
       Bool()
     )
 
-    //val myTempHistFwdOpIsNonMemAccess = Vec.fill(
-    //  cfg.regFileCfg.modRdPortCnt
-    //)(
-    //  //Bool()
-    //  UInt(myHistFwdInfo.size - 1 bits)
-    //)
-
-    //case class MyRegFileWrPulseFwdInfo(
-    //) extends Bundle {
-    //  val myRegFileWrPulse = cloneOf(forFmaxRegFileWrPulseArr(0))
-    //  def addr = myRegFileWrPulse.addr
-    //  def data = myRegFileWrPulse.data
-    //  def fire = myRegFileWrPulse.fire
-    //  def valid = myRegFileWrPulse.valid
-    //  val branchMispredictEtcForceToZero = Bool()
-    //}
-
-    //val myHistRegFileWrPulse = (
-    //  //!cfg.optScoreboard
-    //  true
-    //) generate {
-    //  val temp = MyRegFileWrPulseFwdInfo()
-    //  temp.valid := (
-    //    if (cfg.myHaveZeroReg) (
-    //      forFmaxRegFileWrPulseArr(0).fire
-    //      && forFmaxRegFileWrPulseArr(0).addr =/= 0x0
-    //    ) else (
-    //      forFmaxRegFileWrPulseArr(0).fire
-    //    )
-    //  )
-    //  temp.myRegFileWrPulse.payload := (
-    //    forFmaxRegFileWrPulseArr(0).payload
-    //  )
-    //  temp.branchMispredictEtcForceToZero := (
-    //    (
-    //      (
-    //        psExSetPc.fire
-    //        || rMyPsExSetPcState
-    //      )
-    //      && !outp.regPcSetItCnt(1).lsb
-    //    )
-    //  )
-
-    //  val myTempHist = History(
-    //    that=(
-    //      //forFmaxRegFileWrPulseArr(0)
-    //      temp
-    //    ),
-    //    when=forFmaxRegFileWrPulseArr(0).fire,
-    //    length=(
-    //      //2
-    //      3//2
-    //      //+ (if (cfg.optScoreboard) (1) else (0))
-    //    ),
-    //    init=(
-    //      //forFmaxRegFileWrPulseArr(0).getZero
-    //      temp.getZero
-    //    ),
-    //  )
-
-    //  val myFwdInfoVec = Vec.fill(myTempHist.size)(
-    //    cloneOf(temp)
-    //  )
-    //  myFwdInfoVec := myTempHist
-    //  for (idx <- 0 until myFwdInfoVec.size - 1) {
-    //    when (
-    //      myFwdInfoVec(idx).branchMispredictEtcForceToZero
-    //      //myFwdInfoVec(idx).anyForceToZero
-    //    ) {
-    //      for (
-    //        jdx <- idx //+ 1 
-    //        until myFwdInfoVec.size
-    //      ) {
-    //        myFwdInfoVec(jdx).valid := False
-    //      }
-    //    }
-    //  }
-    //  myFwdInfoVec
-    //}
-    //val stickyFwdRegFileWrPulse = (
-    //  Vec.fill(cfg.regFileCfg.modRdPortCnt)(
-    //    Flow(
-    //      UInt(cfg.mainWidth bits)
-    //    )
-    //  )
-    //)
-
     for (jdx <- 0 until myTempHistFwdValid.size) {
       //myTempHistFwdValid(jdx).lsb := False
       myTempHistFwdForceToZero(jdx) := (
-        //myHistFwdInfo(idx + 1).valid
-        //&&
-        //myHistFwdInfo(idx + 1).anyForceToZero
-        //&& (
-        //  outp.gprIdxVec(jdx)
-        //  === myHistFwdInfo(idx + 1).addr
-        //)
-        rSavedMostRecentGprWriteWasMemAccess(
+        rSavedMostRecentGprWriteWasNonFwd(
           outp.renamedGprIdxVec(jdx)
         )
-        //|| (
-        //  outp.instrCnt.myPsIdGprIdxBubble(jdx)(jdx)
-        //)
-        //False
       )
       for (idx <- 0 until myTempHistFwdValid(jdx).getWidth) {
         myTempHistFwdValid(jdx)(
@@ -9012,15 +7505,6 @@ case class SnowHousePipeStagePreFwd(
           idx
         ) := (
           myHistFwdInfo(idx + 1).valid
-          //&& (
-          //  (
-          //    //!psExSetPc.fire
-          //    //&& 
-          //    !rMyPsExSetPcState
-          //    && !psExSetPc.fire
-          //  )
-          //  || outp.regPcSetItCnt(1).lsb
-          //)
 
           && (
             if (cfg.optScoreboard) (
@@ -9034,26 +7518,7 @@ case class SnowHousePipeStagePreFwd(
               === myHistFwdInfo(idx + 1).addr
             )
           )
-
-          //&& (
-          //  LcvFastCmpEq(
-          //    left=outp.gprIdxVec(jdx),
-          //    right=myHistFwdInfo(idx + 1).addr,
-          //    cmpEqIo=null,
-          //  )._1
-          //)
         )
-
-
-        //myTempHistFwdOpIsNonMemAccess(jdx)(idx) := (
-        //  //myHistFwdInfo(idx + 1).valid
-        //  //&& 
-        //  !myHistFwdInfo(idx + 1).forceToZero
-        //  //&& (
-        //  //  outp.gprIdxVec(jdx)
-        //  //  === myHistFwdInfo(idx + 1).addr
-        //  //)
-        //)
       }
 
 // >>> for idx in range(size):
@@ -9071,129 +7536,45 @@ case class SnowHousePipeStagePreFwd(
 // 1 --10
 // 2 -100
 // 3 1000
-      //if (cfg.optScoreboard) {
-      //} else { // if (!cfg.optScoreboard)
-        switch (
-          myTempHistFwdForceToZero(jdx)
-          ## myTempHistFwdForceToZero(jdx)
-          ## myTempHistFwdValid(jdx)
-        ) {
-          val size = myTempHistFwdValid(jdx).getWidth
-          for (idx <- 0 until size) {
-            is (MaskedLiteral({
-              //("-" * idx)
-              //+ "1"
-              //+ (("0" * (myTempHistFwdValid(jdx).getWidth - idx - 1)))
-              "00" + ("-" * (size - idx - 1) + "1" + ("0" * idx))
-            })) {
-              //when (
-              //  !myTempHistFwdForceToZero(jdx)
-              //) {
-                outp.forFmaxFwdIdx(jdx) := idx + 1
-              //} otherwise {
-              //  // loads/stores aren't forwarded
-              //  outp.forFmaxFwdIdx(jdx) := 0x0
-              //}
-
-              //outp.myExt(0).rdMemWord(jdx) := (
-              //  myHistFwdInfo(
-              //    //myHistFwdInfo.size - 1 - idx //(idx + 1)
-              //    idx + 1
-              //  ).data
-              //)
-            }
-          }
-          default {
+      switch (
+        myTempHistFwdForceToZero(jdx)
+        ## myTempHistFwdForceToZero(jdx)
+        ## myTempHistFwdValid(jdx)
+      ) {
+        val size = myTempHistFwdValid(jdx).getWidth
+        for (idx <- 0 until size) {
+          is (MaskedLiteral({
+            //("-" * idx)
+            //+ "1"
+            //+ (("0" * (myTempHistFwdValid(jdx).getWidth - idx - 1)))
+            "00" + ("-" * (size - idx - 1) + "1" + ("0" * idx))
+          })) {
             //when (
-            //  //!myFwdTempToSwitch.orR
-            //  //!stickyFwdRegFileWrPulse.map(_.fire).orR
-            //  !stickyFwdRegFileWrPulse(jdx).fire
+            //  !myTempHistFwdForceToZero(jdx)
             //) {
-              outp.forFmaxFwdIdx(jdx) := (
-                0x0
-                //(1 << outp.forFmaxFwdIdx(jdx).getWidth) - 1
-              )
+              outp.forFmaxFwdIdx(jdx) := idx + 1
             //} otherwise {
-            //  outp.forFmaxFwdIdx(jdx) := (
-            //    cfg.optForFmaxPsExFwdSize
-            //  )
+            //  // loads/stores aren't forwarded
+            //  outp.forFmaxFwdIdx(jdx) := 0x0
             //}
+
             //outp.myExt(0).rdMemWord(jdx) := (
-            //  inp.myExt(0).rdMemWord(jdx)
+            //  myHistFwdInfo(
+            //    //myHistFwdInfo.size - 1 - idx //(idx + 1)
+            //    idx + 1
+            //  ).data
             //)
           }
         }
-      //}
+        default {
+          outp.forFmaxFwdIdx(jdx) := (
+            0x0
+          )
+        }
+      }
     }
   }
 
-  //outp.instrCnt.tick := RegNextWhen(
-  //  !outp.instrCnt.tick,
-  //  cond=(
-  //    upIsFiring
-
-  //    //&& !rose(outp.instrCnt.myPsIdBubble.last)
-  //    //&& !rose(outp.instrCnt.myPsIdOtherBubble.last)
-  //    //&& !rose(outp.instrCnt.myPsIdFwdBubble.last)
-  //    //&& !rose(outp.instrCnt.myPsIdInFlushBubble.last)
-
-  //    && (
-  //      (
-  //        outp.instrCnt.scoreboardCheckPayload.reorderBufIdx
-  //        =/= (
-  //          RegNextWhen(
-  //            outp.instrCnt.scoreboardCheckPayload.reorderBufIdx,
-  //            cond=upIsFiring,
-  //          )
-  //          init(0x0)
-  //        )
-  //      )
-  //      || (
-  //        RegNextWhen(
-  //          False,
-  //          cond=upIsFiring,
-  //          init=True,
-  //        )
-  //        //RegNextWhen(
-  //        //  False,
-  //        //  cond=(
-  //        //    outp.instrCnt.scoreboardCheckPayload.reorderBufIdx
-  //        //    =/= (
-  //        //      RegNextWhen(
-  //        //        outp.instrCnt.scoreboardCheckPayload.reorderBufIdx,
-  //        //        cond=upIsFiring,
-  //        //      )
-  //        //      init(0x0)
-  //        //    )
-  //        //  ),
-  //        //  init=True
-  //        //)
-  //      )
-  //      //|| (
-  //      //  outp.regPcSetItCnt(1).lsb
-  //      //)
-  //    )
-  //  ),
-  //  init=True
-  //)
-
-  //when (
-  //  //upIsFiring
-  //  //&& 
-  //  (
-  //    !upIsValid
-  //    //|| outp.instrCnt.myPsIdBubble.last
-  //    //|| outp.instrCnt.myPsIdOtherBubble.last
-  //    //|| outp.instrCnt.myPsIdFwdBubble.last
-  //    //|| outp.instrCnt.myPsIdInFlushBubble.last
-  //  )
-  //) {
-  //  outp.instrCnt.tick := (
-  //    RegNext(
-  //      outp.instrCnt.tick
-  //    )
-  //  )
-  //}
   outp.instrCnt.myNonPsIdBubbleEtc := (
     (
       (
@@ -9234,15 +7615,6 @@ case class SnowHousePipeStagePreFwd(
   )
 
   outp.instrCnt.changedInstr := (
-    //rose(outp.instrCnt.tick)
-    //|| fell(outp.instrCnt.tick)
-    ////fell(outp.instrCnt.tick)
-    //|| (
-    //  stable(outp.instrCnt.tick)
-    //  && outp.instrCnt.tick
-    //)
-    //!stable(outp.instrCnt.tick)
-    //&& 
     (
       (
         outp.instrCnt.reorderBufIdx
@@ -9259,15 +7631,8 @@ case class SnowHousePipeStagePreFwd(
           )
           init(0x0)
         )
-        //&& (
-        //  !outp.instrCnt.myPsIdBubble.last
-        //  !outp.instrCnt.myPsIdOtherBubble.last
-        //  !outp.instrCnt.myPsIdFwdBubble.last
-        //  !outp.instrCnt.myPsIdInFlushBubble.last
-        //)
       )
       || (
-        //outp.myRegPcVec.head === 0x0
         !LcvOrR(outp.myRegPcVec.head)
         && RegNextWhen(
           False,
@@ -9278,39 +7643,92 @@ case class SnowHousePipeStagePreFwd(
           init=True,
         )
       )
-      //|| (
-      //  RegNextWhen(
-      //    False,
-      //    cond=(
-      //      outp.instrCnt.tick
-      //      //&& (
-      //      //  outp.instrCnt.reorderBufIdx
-      //      //  =/= (
-      //      //    RegNextWhen(
-      //      //      outp.instrCnt.reorderBufIdx,
-      //      //      cond=upIsFiring,
-      //      //    )
-      //      //    init(0x0)
-      //      //  )
-      //      //)
-      //    ),
-      //    init=True
-      //  )
-      //)
-      //|| (
-      //  outp.instrCnt.myReorderBufIdxChkptIdx
-      //  =/= (
-      //    RegNextWhen(
-      //      outp.instrCnt.myReorderBufIdxChkptIdx,
-      //      cond=upIsFiring,
-      //    )
-      //    init(0x0)
-      //  )
-      //)
     )
-    //outp.instrCnt.tick
   )
 }
+
+//case class SnowHousePipeStageOooIssueFwdStall(
+//  val args: SnowHousePipeStageArgs,
+//  val psExSetPc: Flow[SnowHousePsExSetPcPayload],
+//  //val myScoreboardCommitStm: Stream[SnowHouseScoreboardCommitPayload],
+//  //val myScoreboardBubbleRetireStm:
+//  //  // needed because bubbles still need to have tagging info
+//  //  // erased from psId
+//  //  Stream[SnowHouseScoreboardCommitPayload],
+//) extends Area {
+//  def cfg = args.cfg
+//  def cOooIssueFwdStall = args.link
+//  def down = cOooIssueFwdStall.down
+//  def up = cOooIssueFwdStall.up
+//  def pPrev = args.prevPayload
+//  def pOooIssueFwdStall = args.currPayload
+//
+//  require(
+//    cfg.optScoreboard
+//  )
+//
+//  def doOooIssue = (
+//    cfg.optScoreboardOooIssueWindow != None
+//  )
+//
+//  require(
+//    doOooIssue
+//  )
+//
+//
+//  val upPayload = Vec.fill(2)(
+//    SnowHousePipePayload(cfg=cfg)
+//  )
+//  //upPayload(0) := up(pId)
+//  upPayload(0) := RegNext(upPayload(0), init=upPayload(0).getZero)
+//  upPayload(1) := RegNext(upPayload(1), init=upPayload(1).getZero)
+//  upPayload(1).allowOverride
+//
+//  when (
+//    up.isValid
+//  ) {
+//    upPayload(0) := up(pPrev)
+//    upPayload(1) := upPayload(0)
+//  }
+//
+//  val rMyPsExSetPcState = RegInit(False)
+//
+//  when (!rMyPsExSetPcState) {
+//    when (psExSetPc.fire) {
+//      rMyPsExSetPcState := True
+//    }
+//  } otherwise {
+//    when (
+//      up.isFiring
+//      && upPayload(1).regPcSetItCnt(0).lsb
+//    ) {
+//      rMyPsExSetPcState := False
+//    }
+//  }
+//
+//  def calcMyShouldIgnoreInstr(
+//    somePayload: SnowHousePipePayload,
+//  ) = (
+//    (
+//      (
+//        psExSetPc.fire
+//        || (
+//          rMyPsExSetPcState
+//          //&& !upPayload(1).regPcSetItCnt(0).lsb
+//          && !somePayload.regPcSetItCnt(0).lsb
+//        )
+//      )
+//    )
+//  )
+//
+//  val myShouldIgnoreInstr = calcMyShouldIgnoreInstr(
+//    somePayload=upPayload(1)
+//  )
+//
+//  //def myRegPcRange = (
+//  //  upPayload(1).regPc.high downto log2Up(cfg.instrSizeBytes)
+//  //)
+//}
 
 //private[libsnowhouse] object PcChangeState
 //extends SpinalEnum(defaultEncoding=binarySequential) {
