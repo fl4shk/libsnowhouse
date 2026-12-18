@@ -7992,11 +7992,11 @@ case class SnowHousePipeStageNonFwdHandleStall(
     when (
       myFindFirst._1
     ) {
-      //rSavedMostRecentGprWriteWasNonFwd(
-      //  upPayload(1).renamedGprIdxVec(jdx)
-      //) := (
-      //  False
-      //)
+      rSavedMostRecentGprWriteWasNonFwd(
+        upPayload(1).renamedGprIdxVec(jdx)
+      ) := (
+        False
+      )
 
       upPayload(1).myExt(0).rdMemWord(jdx) := (
         myHistRegFileWrPulseVec(jdx)(myFindFirst._2).data(0)
