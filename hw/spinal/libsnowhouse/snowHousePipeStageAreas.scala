@@ -7774,7 +7774,6 @@ case class SnowHousePipeStageNonFwdHandleStall(
       )
       || upPayload(1).regPcSetItCnt(1).lsb
     )
-    && upPayload(1).gprIsNonZeroVec.last.last
   ) {
     rSavedMostRecentGprWriteWasNonFwd(
       upPayload(1).renamedGprIdxVec.last
