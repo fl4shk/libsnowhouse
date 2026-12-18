@@ -7998,6 +7998,7 @@ case class SnowHousePipeStageNonFwdHandleStall(
     }
   }
 
+  down(pNonFwdHandleStall).allowOverride
   down(pNonFwdHandleStall) := upPayload(1)
 
   when (
