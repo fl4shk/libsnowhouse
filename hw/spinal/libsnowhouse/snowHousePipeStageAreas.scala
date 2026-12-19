@@ -7864,7 +7864,8 @@ case class SnowHousePipeStageNonFwdHandleStall(
         // history length
         //3
         //2
-        4
+        //4
+        3
       )(
         cloneOf(forFmaxRegFileWrPulseArr(0))
       )
