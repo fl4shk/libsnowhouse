@@ -7944,12 +7944,12 @@ case class SnowHousePipeStageNonFwdHandleStall(
     )
 
     for (idx <- 0 until myTempHistSize) {
-      //def tempWrPulse = myHistRegFileWrPulseVec(jdx).head
-      def tempWrPulse = myHistRegFileWrPulseVec(jdx)(idx)
+      def tempWrPulse = myHistRegFileWrPulseVec(jdx).head
+      //def tempWrPulse = myHistRegFileWrPulseVec(jdx)(idx)
       //def tempFinalWrPulse = myHistFinalRegFileWrPulseVec(jdx)(idx)
       //val a = myHistRegFileWrPulseVec(jdx).takenWhen
 
-      //if (idx == 0) {
+      if (idx == 0) {
         when (
           upPayload(1).renamedGprIdxVec.last
           =/= tempWrPulse.addr
@@ -7962,7 +7962,80 @@ case class SnowHousePipeStageNonFwdHandleStall(
             myHistFinalRegFileWrPulseVec(jdx)(idx).getZero
           )
         }
-      //} else { // if (idx > 0)
+      }
+
+      if (
+        idx < rSavedRegFileWrPulseVec(jdx).size
+      ) {
+        val mySrc = (
+          if (idx == 0) (
+            // I *think* it'll work to not use the `myHistFinal...`,
+            // maybe??
+            // If I'm correct, I think this is because we check
+            // `mySrc.addr` again in the below `switch` statement.
+
+            //myHistFinalRegFileWrPulseVec(jdx)(idx)
+            myHistRegFileWrPulseVec(jdx)(idx)
+          ) else ( // if (idx > 0)
+            rSavedRegFileWrPulseVec(jdx)(idx - 1)
+          )
+        )
+        val myDst = (
+          //if (idx == 0) (
+            rSavedRegFileWrPulseVec(jdx)(idx)
+          //) else ( // if (idx > 0)
+          //  rSavedRegFileWrPulseVec(jdx)(idx)
+          //)
+        )
+
+        switch (
+          tempWrPulse.fire
+          ## (
+            upPayload(1).renamedGprIdxVec.last
+            === mySrc.addr
+          )
+        ) {
+          is (M"10") {
+            myDst := mySrc
+          }
+          is (M"11") {
+            //myDst := myDst.getZero
+            myDst.valid := False
+          }
+          default {
+          }
+        }
+        myHistFinalRegFileWrPulseVec(jdx)(idx + 1) := myDst
+
+        //when (
+        //  tempWrPulse.fire
+        //) {
+        //  if (idx == 0) {
+        //    //rSavedRegFileWrPulseVec(jdx)(idx) := (
+        //    //  
+        //    //)
+        //  } else {
+        //    //rSavedRegFileWrPulseVec(jdx)(idx) := (
+        //    //  
+        //    //)
+        //  }
+        //}
+      } 
+      //else { // if (idx > 0)
+      //  //val mySrc = (
+      //  //  if (idx == 1) (
+      //  //    myHistFinalRegFileWrPulseVec(jdx)(idx)
+      //  //  ) else ( // if (idx == 1)
+      //  //    rSavedRegFileWrPulseVec(jdx)(idx - 2)
+      //  //  )
+      //  //)
+      //  //val myDst = (
+      //  //  //if (idx == 1) (
+      //  //    rSavedRegFileWrPulseVec(jdx)(idx - 1)
+      //  //  //) else ( // if (idx == 1)
+      //  //  //  rSavedRegFileWrPulseVec(jdx)(idx - 2)
+      //  //  //)
+      //  //)
       //}
 
       //if (idx == 0) {
@@ -8190,7 +8263,8 @@ case class SnowHousePipeStageNonFwdHandleStall(
       //)
 
       upPayload(1).myExt(0).rdMemWord(jdx) := (
-        myHistRegFileWrPulseVec(jdx)(myFindFirst._2).data(0)
+        //myHistRegFileWrPulseVec(jdx)(myFindFirst._2).data(0)
+        myHistFinalRegFileWrPulseVec(jdx)(myFindFirst._2).data(0)
       )
     }
   }
