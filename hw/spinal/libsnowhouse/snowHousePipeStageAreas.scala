@@ -7999,8 +7999,8 @@ case class SnowHousePipeStageNonFwdHandleStall(
             myDst := mySrc
           }
           is (M"11") {
-            //myDst := myDst.getZero
-            myDst.valid := False
+            myDst := myDst.getZero
+            //myDst.valid := False
           }
           default {
           }
