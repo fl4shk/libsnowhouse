@@ -7997,8 +7997,12 @@ case class SnowHousePipeStageNonFwdHandleStall(
         ) {
           is (M"10") {
             myDst := mySrc
+            //myHistFinalRegFileWrPulseVec(jdx)(idx + 1) := mySrc
           }
-          is (M"11") {
+          is (
+            //M"11"
+            M"-1"
+          ) {
             myDst := myDst.getZero
             //myDst.valid := False
           }
@@ -8263,8 +8267,8 @@ case class SnowHousePipeStageNonFwdHandleStall(
       //)
 
       upPayload(1).myExt(0).rdMemWord(jdx) := (
-        //myHistRegFileWrPulseVec(jdx)(myFindFirst._2).data(0)
-        myHistFinalRegFileWrPulseVec(jdx)(myFindFirst._2).data(0)
+        myHistRegFileWrPulseVec(jdx)(myFindFirst._2).data(0)
+        //myHistFinalRegFileWrPulseVec(jdx)(myFindFirst._2).data(0)
       )
     }
   }
