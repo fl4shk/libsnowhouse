@@ -68,25 +68,43 @@ case class SnowHouseForFmaxPipeStageInstrFetch(
 
   val pIf = Payload(SnowHousePipePayload(cfg=cfg))
   val cLink = CtrlLink()
-  val sLink = StageLink(
+  val sFrontLink = StageLink(
     up=cLink.down,
     down={
       val temp = Node()
-      temp.setName("sIf_down")
+      temp.setName("sFrontLink_down")
       temp
     }
   )
-  val s2mLink = S2MLink(
-    up=sLink.down,
+  val s2mFrontLink = S2MLink(
+    up=sFrontLink.down,
     down={
       val temp = Node()
-      temp.setName("s2mIf_down")
+      temp.setName("s2mFrontLink_down")
+      temp
+    }
+  )
+  val sBackLink = StageLink(
+    up=s2mFrontLink.down,
+    down={
+      val temp = Node()
+      temp.setName("sBackLink_down")
+      temp
+    }
+  )
+  val s2mBackLink = S2MLink(
+    up=sBackLink.down,
+    down={
+      val temp = Node()
+      temp.setName("s2mBackLink_down")
       temp
     }
   )
   linkArr += cLink
-  linkArr += sLink
-  linkArr += s2mLink
+  linkArr += sFrontLink
+  linkArr += s2mFrontLink
+  linkArr += sBackLink
+  linkArr += s2mBackLink
 
   val up = cLink.up
   val down = cLink.down
@@ -107,7 +125,7 @@ case class SnowHouseForFmaxPipeStageInstrFetch(
     lcvIbus=io.lcvIbus,
   )
 
-  s2mLink.down.driveTo(
+  s2mBackLink.down.driveTo(
     io.down
   )(
     con=(outp, node) => {
