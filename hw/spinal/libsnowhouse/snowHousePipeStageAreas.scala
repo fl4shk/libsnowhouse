@@ -5285,7 +5285,6 @@ case class SnowHousePipeStageScoreboardCheck(
       //someNonFwdTag=upPayload(1).reorderBufIdx,
     )
   }
-
   //--------
   // BEGIN: old version of OoO Issuing!
   val myOooIssueArea = (
@@ -7883,7 +7882,8 @@ case class SnowHousePipeStageNonFwdHandleStall(
     Bool()
   )
   def myTempHistSize = (
-    4
+    //4
+    3
   )
 
   val myHistRegFileWrPulseVec = (
