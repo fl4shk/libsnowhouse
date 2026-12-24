@@ -8296,7 +8296,7 @@ case class SnowHousePipeStageNonFwdHandleStall(
     down(pNonFwdHandleStall).setAsBubbleMain(
       None
     )
-    down(pNonFwdHandleStall).instrCnt.changedInstr := False
+    //down(pNonFwdHandleStall).instrCnt.changedInstr := False
     down(pNonFwdHandleStall).instrCnt.myPsIdFwdBubble.head := True
   }
 
