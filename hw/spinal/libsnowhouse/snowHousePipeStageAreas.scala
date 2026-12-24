@@ -5285,6 +5285,7 @@ case class SnowHousePipeStageScoreboardCheck(
       //someNonFwdTag=upPayload(1).reorderBufIdx,
     )
   }
+
   //--------
   // BEGIN: old version of OoO Issuing!
   val myOooIssueArea = (
@@ -7882,8 +7883,7 @@ case class SnowHousePipeStageNonFwdHandleStall(
     Bool()
   )
   def myTempHistSize = (
-    //4
-    3
+    4
   )
 
   val myHistRegFileWrPulseVec = (
@@ -8015,6 +8015,14 @@ case class SnowHousePipeStageNonFwdHandleStall(
           //)
         )
 
+        myHistFinalRegFileWrPulseVec(jdx)(idx + 1) := (
+          //myDst
+          RegNext(
+            myHistFinalRegFileWrPulseVec(jdx)(idx + 1),
+            init=myHistFinalRegFileWrPulseVec(jdx)(idx + 1).getZero
+          )
+        )
+
         switch (
           tempWrPulse.fire
           ## (
@@ -8024,7 +8032,7 @@ case class SnowHousePipeStageNonFwdHandleStall(
         ) {
           is (M"10") {
             myDst := mySrc
-            //myHistFinalRegFileWrPulseVec(jdx)(idx + 1) := mySrc
+            myHistFinalRegFileWrPulseVec(jdx)(idx + 1) := mySrc
           }
           is (
             //M"11"
@@ -8032,11 +8040,12 @@ case class SnowHousePipeStageNonFwdHandleStall(
           ) {
             myDst := myDst.getZero
             //myDst.valid := False
+            myHistFinalRegFileWrPulseVec(jdx)(idx + 1) := mySrc.getZero
           }
           default {
           }
         }
-        myHistFinalRegFileWrPulseVec(jdx)(idx + 1) := myDst
+        //myHistFinalRegFileWrPulseVec(jdx)(idx + 1) := myDst
 
         //when (
         //  tempWrPulse.fire
@@ -8300,15 +8309,15 @@ case class SnowHousePipeStageNonFwdHandleStall(
     }
   }
 
-  //when (
-  //  myHistRegFileWrPulseVec.head.head.fire
-  //) {
-  //  rSavedMostRecentGprWriteWasNonFwd(
-  //    myHistRegFileWrPulseVec.head.head.addr
-  //  ) := (
-  //    False
-  //  )
-  //}
+  when (
+    myHistRegFileWrPulseVec.head.head.fire
+  ) {
+    rSavedMostRecentGprWriteWasNonFwd(
+      myHistRegFileWrPulseVec.head.head.addr
+    ) := (
+      False
+    )
+  }
 
   down(pNonFwdHandleStall).allowOverride
   down(pNonFwdHandleStall) := upPayload(1)
