@@ -13025,11 +13025,11 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
   }
 
   if (cfg.myHaveZeroReg) {
-    for (idx <- 0 until io.gprIsZeroVec.size) {
+    //for (idx <- 0 until io.gprIsZeroVec.size) {
       when (io.gprIsZeroVec.last(0)) {
         io.modMemWord(0) := 0x0
       }
-    }
+    //}
   }
   doHandleSetNextPcEtc(false)
   doHandleSetNextPcEtc(true)
