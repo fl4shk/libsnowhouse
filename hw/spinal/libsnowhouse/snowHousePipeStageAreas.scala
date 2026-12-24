@@ -8300,15 +8300,15 @@ case class SnowHousePipeStageNonFwdHandleStall(
     }
   }
 
-  when (
-    myHistRegFileWrPulseVec.head.head.fire
-  ) {
-    rSavedMostRecentGprWriteWasNonFwd(
-      myHistRegFileWrPulseVec.head.head.addr
-    ) := (
-      False
-    )
-  }
+  //when (
+  //  myHistRegFileWrPulseVec.head.head.fire
+  //) {
+  //  rSavedMostRecentGprWriteWasNonFwd(
+  //    myHistRegFileWrPulseVec.head.head.addr
+  //  ) := (
+  //    False
+  //  )
+  //}
 
   down(pNonFwdHandleStall).allowOverride
   down(pNonFwdHandleStall) := upPayload(1)
