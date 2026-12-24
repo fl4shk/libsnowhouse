@@ -5286,8 +5286,11 @@ case class SnowHousePipeStageScoreboardCheck(
     )
   }
 
+  //--------
+  // BEGIN: old version of OoO Issuing!
   val myOooIssueArea = (
     doOooIssue
+    && false
   ) generate new Area {
     val myOooRdBufWindow = (
       //2
@@ -6740,6 +6743,30 @@ case class SnowHousePipeStageScoreboardCheck(
       somePayload=upPayload(1),
     )
   }
+  // END: old version of OoO Issuing!
+  //--------
+  // BEGIN: DEBUG, actually in-order Issuing!
+  val myDbgFakeOooIssueArea = (
+    doOooIssue
+  ) generate new Area {
+    when (up.isValid) {
+      upPayload(0) := up(pPrev)
+      upPayload(1) := upPayload(0)
+    }
+  }
+  // END: DEBUG, actually in-order Issuing!
+  //--------
+  // BEGIN: new version of OoO Issuing!
+  // END: new version of OoO Issuing!
+  //--------
+
+  //val myDbgFakeOooIssueArea = (
+  //  doOooIssue
+  //  && true // TODO: DEBUG
+  //) generate new Area {
+  //  //upPayload(0) := (
+  //  //)
+  //}
 
   def myInFlushCond(
     idx: Int
