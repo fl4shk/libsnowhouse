@@ -8018,11 +8018,12 @@ case class SnowHousePipeStageNonFwdHandleStall(
         )
 
         myHistFinalRegFileWrPulseVec(jdx)(idx) := (
+          myHistFinalRegFileWrPulseVec(jdx)(idx).getZero
           //myDst
-          RegNext(
-            myHistFinalRegFileWrPulseVec(jdx)(idx),
-            init=myHistFinalRegFileWrPulseVec(jdx)(idx).getZero
-          )
+          //RegNext(
+          //  myHistFinalRegFileWrPulseVec(jdx)(idx),
+          //  init=myHistFinalRegFileWrPulseVec(jdx)(idx).getZero
+          //)
         )
 
         switch (
