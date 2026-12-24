@@ -1546,8 +1546,8 @@ object SnowHouseCpuPipeStageInstrDecode {
               //mySplitOp.nonMultiCycleOp := nonMultiCycleNonJmpOpInfoIdx
               if (!cfg.allAluOpsUseLcvAluDel1) {
                 mySplitOp.cpyCpyuiAluNonShiftOp := (
-                  //cpyCpyuiAluNonShiftOpInfoIdx
-                  1 << cpyCpyuiAluNonShiftOpInfoIdx
+                  cpyCpyuiAluNonShiftOpInfoIdx
+                  //1 << cpyCpyuiAluNonShiftOpInfoIdx
                 )
               }
               //println(

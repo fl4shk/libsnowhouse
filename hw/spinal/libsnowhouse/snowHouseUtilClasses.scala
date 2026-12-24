@@ -2149,8 +2149,8 @@ case class SnowHouseSplitOp(
   val cpyCpyuiAluNonShiftOp = (
     !cfg.allAluOpsUseLcvAluDel1
   ) generate /*Flow*/(
-    //UInt(log2Up(cfg.cpyCpyuiAluNonShiftOpInfoMap.size + 1) bits)
-    UInt((cfg.cpyCpyuiAluNonShiftOpInfoMap.size + 1) bits)
+    UInt(log2Up(cfg.cpyCpyuiAluNonShiftOpInfoMap.size + 1) bits)
+    //UInt((cfg.cpyCpyuiAluNonShiftOpInfoMap.size + 1) bits)
   )
   //val kind = SnowHouseSplitOpKind(
   //  //binaryOneHot
@@ -2254,8 +2254,8 @@ case class SnowHouseSplitOp(
         s"setToDefault(): ${cpyCpyuiAluNonShiftOp.getWidth}"
       )
       val temp = (
-        //(1 << cpyCpyuiAluNonShiftOp.getWidth) - 1
-        1.toLong << (cpyCpyuiAluNonShiftOp.getWidth.toLong - 1.toLong)
+        (1 << cpyCpyuiAluNonShiftOp.getWidth) - 1
+        //1.toLong << (cpyCpyuiAluNonShiftOp.getWidth.toLong - 1.toLong)
       )
       cpyCpyuiAluNonShiftOp := (
         temp

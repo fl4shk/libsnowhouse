@@ -1400,8 +1400,8 @@ object SnowHouseRiscv32PipeStageInstrDecode {
                 //  + s"${cfg.allAluOpsUseLcvAluDel1}"
                 //)
                 mySplitOp.cpyCpyuiAluNonShiftOp := (
-                  //cpyCpyuiAluNonShiftOpInfoIdx
-                  1 << cpyCpyuiAluNonShiftOpInfoIdx
+                  cpyCpyuiAluNonShiftOpInfoIdx
+                  //1 << cpyCpyuiAluNonShiftOpInfoIdx
                 )
               }
               //println(

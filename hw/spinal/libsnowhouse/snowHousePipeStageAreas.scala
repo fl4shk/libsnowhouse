@@ -12337,19 +12337,19 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
           //  idx + 1 < cfg.nonMultiCycleOpInfoMap.size
           //) {
             is (
-              //idx
-              new MaskedLiteral(
-                value=(
-                  (1 << idx)
-                ),
-                careAbout=(
-                  (1 << idx)
-                  | ((1 << idx) - 1)
-                ),
-                width=(
-                  cfg.cpyCpyuiAluNonShiftOpInfoMap.size + 1
-                )
-              )
+              idx
+              //new MaskedLiteral(
+              //  value=(
+              //    (1 << idx)
+              //  ),
+              //  careAbout=(
+              //    (1 << idx)
+              //    | ((1 << idx) - 1)
+              //  ),
+              //  width=(
+              //    cfg.cpyCpyuiAluNonShiftOpInfoMap.size + 1
+              //  )
+              //)
             ) {
               innerFunc(
                 opInfo=opInfo,
