@@ -2273,14 +2273,14 @@ private[libsnowhouse] case class SnowHouseForFmax(
     SnowHouseForFmaxPipeStageScoreboardCheck(cfg=cfg)
   )
   val psPreFwd = SnowHouseForFmaxPipeStagePreFwd(cfg=cfg)
-  val psNonFwdHandleStall = (
-    cfg.optScoreboard
-    && cfg.optScoreboardOooIssueWindow != None // doOooIssue
-  ) generate (
-    SnowHouseForFmaxPipeStageNonFwdHandleStall(
-      cfg=cfg
-    )
-  )
+  //val psNonFwdHandleStall = (
+  //  cfg.optScoreboard
+  //  && cfg.optScoreboardOooIssueWindow != None // doOooIssue
+  //) generate (
+  //  SnowHouseForFmaxPipeStageNonFwdHandleStall(
+  //    cfg=cfg
+  //  )
+  //)
   val psEx = SnowHouseForFmaxPipeStageExecute(cfg=cfg)
   val psWb = SnowHouseForFmaxPipeStageWriteBack(cfg=cfg)
 
@@ -2544,12 +2544,13 @@ private[libsnowhouse] case class SnowHouseForFmax(
   )
   //psPreFwd.io.up << myRegFileRdDataPipeLast
   //psEx.io.up << psPreFwd.io.down
-  if (psNonFwdHandleStall != null) {
-    psNonFwdHandleStall.io.up << myRegFileRdDataPipeLast
-    psEx.io.up << psNonFwdHandleStall.io.down
-  } else {
+
+  //if (psNonFwdHandleStall != null) {
+  //  psNonFwdHandleStall.io.up << myRegFileRdDataPipeLast
+  //  psEx.io.up << psNonFwdHandleStall.io.down
+  //} else {
     psEx.io.up << myRegFileRdDataPipeLast
-  }
+  //}
   val myPostExPreWbStmVec = (
     //cfg.optForFmaxPsExFwdSize > 0
     cfg.optForFmax
@@ -2640,12 +2641,12 @@ private[libsnowhouse] case class SnowHouseForFmax(
       psWb.io.commitEtc.myRegFileWrPulse
     )
 
-    if (psNonFwdHandleStall != null) {
-      psNonFwdHandleStall.io.myRegFileWrPulse <-< (
-        //psWb.io.commitEtc.myScoreboardFwdRegFileWrPulse
-        psWb.io.commitEtc.myRegFileWrPulse
-      )
-    }
+    //if (psNonFwdHandleStall != null) {
+    //  psNonFwdHandleStall.io.myRegFileWrPulse <-< (
+    //    //psWb.io.commitEtc.myScoreboardFwdRegFileWrPulse
+    //    psWb.io.commitEtc.myRegFileWrPulse
+    //  )
+    //}
 
     psEx.io.myRegFileWrPulse <-< (
       //psWb.io.commitEtc.myScoreboardFwdRegFileWrPulse
@@ -2734,9 +2735,9 @@ private[libsnowhouse] case class SnowHouseForFmax(
   if (cfg.optRegRename) {
     psRegRename.io.psExSetPc << psExSetPc
   }
-  if (psNonFwdHandleStall != null) {
-    psNonFwdHandleStall.io.psExSetPc << psExSetPc
-  }
+  //if (psNonFwdHandleStall != null) {
+  //  psNonFwdHandleStall.io.psExSetPc << psExSetPc
+  //}
   if (cfg.optScoreboard) {
     psScoreboardCheck.io.psExSetPc << psExSetPc
   }
