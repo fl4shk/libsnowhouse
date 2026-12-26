@@ -4883,7 +4883,7 @@ case class SnowHousePipeStageScoreboardCheck(
       true
     ) generate (
       UInt(log2Up(
-        cfg.optForFmaxPsExFwdSize //- 2//1//2//3
+        cfg.optForFmaxPsExFwdSize - 2//1//2//3
         + 1
       ) + 1 bits)
     )
@@ -6980,7 +6980,7 @@ case class SnowHousePipeStageScoreboardCheck(
                 rMyGprTagVec(idx).fwdValid := True
                 when (!rMyGprTagVec(idx).fwdValid) {
                   rMyGprTagVec(idx).cnt := (
-                    cfg.optForFmaxPsExFwdSize //- 2//3//2//1//2//3//2//1
+                    cfg.optForFmaxPsExFwdSize - 2//3//2//1//2//3//2//1
                   )
                   //rMyGprTagVec(idx).tag := myTempFwdTag
                 }
