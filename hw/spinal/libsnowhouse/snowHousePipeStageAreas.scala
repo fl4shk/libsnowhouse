@@ -4642,6 +4642,26 @@ case class SnowHousePipeStageRegRename(
   }
 }
 
+//case class SnowHousePipeStageOooSchedule(
+//  val args: SnowHousePipeStageArgs,
+//  //val psIdHaltIt: Bool,
+//  //val psExSetPc: Flow[SnowHousePsExSetPcPayload],
+//  //val pcChangeState: Bool/*UInt*/,
+//  //val shouldIgnoreInstr: Bool,
+//  //val doDecodeFunc: (SnowHousePipeStageInstrDecode) => Area,
+//  //val psIdFoundBubble: Bool,
+//  val psExSetPc: Flow[SnowHousePsExSetPcPayload],
+//  val myScoreboardCommitStm: Stream[SnowHouseScoreboardCommitPayload],
+//  val myScoreboardBubbleRetireStm:
+//    // needed because bubbles still need to have tagging info
+//    // erased from psScoreboardCheck
+//    Stream[SnowHouseScoreboardCommitPayload],
+//  val myScoreboardSavedGprTagVec: UInt,
+//  //val myScoreboardReorderBufInFlushEtc: Bool,
+//  //val myScoreboardReorderBufPsIdCanIssue: Bool,
+//) extends Area {
+//}
+
 case class SnowHousePipeStageScoreboardCheck(
   val args: SnowHousePipeStageArgs,
   //val psIdHaltIt: Bool,
@@ -4659,6 +4679,7 @@ case class SnowHousePipeStageScoreboardCheck(
   val myScoreboardSavedGprTagVec: UInt,
   //val myScoreboardReorderBufInFlushEtc: Bool,
   //val myScoreboardReorderBufPsIdCanIssue: Bool,
+  val isFront: Boolean,
 ) extends Area {
   def cfg = args.cfg
   def cScoreboardCheck = args.link
@@ -4674,6 +4695,9 @@ case class SnowHousePipeStageScoreboardCheck(
   def doOooIssue = (
     cfg.optScoreboardOooIssueWindow != None
   )
+  //require(
+  //  !doOooIssue
+  //)
 
   val myNonFwdHazardCheckVec = Vec.fill(
     cfg.regFileCfg.modRdPortCnt
@@ -7671,684 +7695,684 @@ case class SnowHousePipeStagePreFwd(
   )
 }
 
-case class SnowHousePipeStageNonFwdHandleStall(
-  val args: SnowHousePipeStageArgs,
-  val psExSetPc: Flow[SnowHousePsExSetPcPayload],
-  //val myScoreboardCommitStm: Stream[SnowHouseScoreboardCommitPayload],
-  //val myScoreboardBubbleRetireStm:
-  //  // needed because bubbles still need to have tagging info
-  //  // erased from psNonFwdHandleStall
-  //  Stream[SnowHouseScoreboardCommitPayload],
-  forFmaxRegFileWrPulseArr: Seq[
-    Flow[
-      PipeSimpleDualPortMemDrivePayload[
-        Vec[UInt]
-      ]
-    ]
-  ],
-) extends Area {
-  def cfg = args.cfg
-  def cNonFwdHandleStall = args.link
-  def down = cNonFwdHandleStall.down
-  def up = cNonFwdHandleStall.up
-  def pPrev = args.prevPayload
-  def pNonFwdHandleStall = args.currPayload
-
-  require(
-    cfg.optScoreboard
-  )
-
-  def doOooIssue = (
-    cfg.optScoreboardOooIssueWindow != None
-  )
-
-  require(
-    doOooIssue
-  )
-
-  require(
-    // probably redundant, but just in case...
-    cfg.optForFmax
-  )
-
-
-  val upPayload = Vec.fill(2)(
-    SnowHousePipePayload(cfg=cfg)
-  )
-  //upPayload(0) := up(pId)
-  upPayload(0) := RegNext(upPayload(0), init=upPayload(0).getZero)
-  upPayload(1) := RegNext(upPayload(1), init=upPayload(1).getZero)
-  upPayload(1).allowOverride
-
-  when (
-    up.isValid
-  ) {
-    upPayload(0) := up(pPrev)
-    upPayload(1) := upPayload(0)
-  }
-
-  val rMyPsExSetPcState = RegInit(False)
-
-  when (!rMyPsExSetPcState) {
-    when (psExSetPc.fire) {
-      rMyPsExSetPcState := True
-    }
-  } otherwise {
-    when (
-      up.isFiring
-      && upPayload(1).regPcSetItCnt(0).lsb
-    ) {
-      rMyPsExSetPcState := False
-    }
-  }
-
-  def calcMyShouldIgnoreInstr(
-    somePayload: SnowHousePipePayload,
-  ) = (
-    (
-      (
-        psExSetPc.fire
-        || (
-          rMyPsExSetPcState
-          //&& !upPayload(1).regPcSetItCnt(0).lsb
-          && !somePayload.regPcSetItCnt(0).lsb
-        )
-      )
-    )
-  )
-
-  val myShouldIgnoreInstr = calcMyShouldIgnoreInstr(
-    somePayload=upPayload(1)
-  )
-
-  //def myRegPcRange = (
-  //  upPayload(1).regPc.high downto log2Up(cfg.instrSizeBytes)
-  //)
-
-  //case class MyFwdInfo(
-  //) extends Bundle {
-  //  val valid = Bool()
-  //  val addr = UInt(log2Up(cfg.numRenamedGprs) bits)
-  //  val branchMispredictEtcForceToZero = Bool()
-  //}
-
-  val rSavedMostRecentGprWriteWasNonFwd = {
-    val temp = Reg(UInt(cfg.numRenamedGprs bits))
-    temp.init(temp.getZero)
-    temp
-  }
-  val myTempSaveOutpCondMost = (
-    up.isFiring
-    && !upPayload(1).instrCnt.myPsIdBubble.last
-  )
-  //val myTempSaveOutpCond = (
-  //  myTempSaveOutpCondMost
-  //  && (
-  //    !upPayload(1).inpDecodeExt.last.opIsNonFwd
-  //    && !upPayload(1).instrCnt.myPsIdFwdBubble.head
-  //  )
-  //)
-
-  when (
-    //up.isFiring
-    //&& !upPayload(1).instrCnt.myPsIdBubble.head
-    myTempSaveOutpCondMost
-    && upPayload(1).gprIsNonZeroVec.last.last
-    && (
-      (
-        !psExSetPc.fire
-        && !rMyPsExSetPcState
-      )
-      || upPayload(1).regPcSetItCnt(1).lsb
-    )
-  ) {
-    rSavedMostRecentGprWriteWasNonFwd(
-      upPayload(1).renamedGprIdxVec.last
-    ) := (
-      //upPayload(1).splitOp.opIsMemAccess
-      upPayload(1).splitOp.opIsNonFwd
-    )
-  }
-
-  //val myHistFwdInfo = {
-  //  val temp = MyFwdInfo()
-  //  temp.valid := (
-  //    (
-  //      upPayload(1).gprIsNonZeroVec.last.last
-  //    )
-  //    && (
-  //      (
-  //        !psExSetPc.fire
-  //        && !rMyPsExSetPcState
-  //      )
-  //      || upPayload(1).regPcSetItCnt(1).lsb
-  //    )
-  //  )
-  //  //temp.data := upPayload(1).myExt(0).modMemWord //ram.io.wrData
-  //  temp.addr := upPayload(1).renamedGprIdxVec.last
-
-  //  temp.branchMispredictEtcForceToZero := (
-  //    (
-  //      (
-  //        psExSetPc.fire
-  //        || rMyPsExSetPcState
-  //      )
-  //      && !upPayload(1).regPcSetItCnt(1).lsb
-  //    )
-  //  )
-  //  val myTempHist = History(
-  //    that=temp,
-  //    length=(
-  //      cfg.optForFmaxPsExFwdSize
-  //      //cfg.optPreFwdForFmaxPsExFwdSize
-  //    ),
-  //    when=(
-  //      myTempSaveOutpCond
-  //    ),
-  //    init=temp.getZero
-  //  )
-  //  //myTempHist
-
-  //  val myFwdInfoVec = Vec.fill(myTempHist.size)(
-  //    cloneOf(temp)
-  //  )
-  //  myFwdInfoVec := myTempHist
-  //  for (idx <- 0 until myFwdInfoVec.size - 1) {
-  //    when (
-  //      myFwdInfoVec(idx).branchMispredictEtcForceToZero
-  //      //myFwdInfoVec(idx).anyForceToZero
-  //    ) {
-  //      // don't forward the EX output of the first instruction
-  //      // following branch mispredict, etc.
-
-  //      //myFwdInfoVec(idx).valid := False
-  //      //myFwdInfoVec(idx + 1).valid := False
-  //      for (jdx <- idx + 1 until myFwdInfoVec.size) {
-  //        myFwdInfoVec(jdx).valid := False
-  //      }
-  //    }
-  //  }
-  //  myFwdInfoVec
-  //}
-  //val myTempHistFwdValid = Vec.fill(
-  //  cfg.regFileCfg.modRdPortCnt
-  //)(
-  //  UInt(myHistFwdInfo.size - 1 bits)
-  //)
-  val myTempHistFwdForceToZero = Vec.fill(
-    cfg.regFileCfg.modRdPortCnt
-  )(
-    //Bool()
-    //UInt(myHistFwdInfo.size - 1 bits)
-    Bool()
-  )
-  def myTempHistSize = (
-    4
-  )
-
-  val myHistRegFileWrPulseVec = (
-    Vec.fill(
-      cfg.regFileCfg.modRdPortCnt
-    )(
-      Vec.fill(
-        // history length
-        //3
-        //2
-        //4
-        myTempHistSize
-      )(
-        cloneOf(forFmaxRegFileWrPulseArr(0))
-      )
-    )
-  )
-  val rSavedRegFileWrPulseVec = (
-    Vec.fill(
-      cfg.regFileCfg.modRdPortCnt
-    )(
-      Vec.fill(
-        // history length
-        //3
-        //2
-        //4
-        myTempHistSize - 1
-      )(
-        RegInit(cloneOf(forFmaxRegFileWrPulseArr(0)).getZero)
-      )
-    )
-  )
-  val myHistFinalRegFileWrPulseVec = (
-    Vec.fill(
-      cfg.regFileCfg.modRdPortCnt
-    )(
-      Vec.fill(
-        // history length
-        //3
-        //2
-        //4
-        myTempHistSize
-      )(
-        cloneOf(forFmaxRegFileWrPulseArr(0))
-      )
-    )
-  )
-  val myBubbleCondMostVec = (
-    Vec.fill(cfg.regFileCfg.modRdPortCnt)(
-      Bool()
-    )
-  )
-
-  //when (
-  //  !myShouldIgnoreInstr
-  //  && !LcvOrR(upPayload(1).forFmaxFwdIdx(jdx))
-  //  && myTempHistFwdForceToZero(jdx)
-  //) {
-  //  cNonFwdHandleStall.duplicateIt()
-  //  down(pNonFwdHandleStall).setAsBubbleMain(
-  //    None
-  //  )
-  //}
-
-  for (jdx <- 0 until cfg.regFileCfg.modRdPortCnt) {
-    myHistRegFileWrPulseVec(jdx) := (
-      History(
-        that={
-          forFmaxRegFileWrPulseArr(0)
-        },
-        when=(
-          forFmaxRegFileWrPulseArr(0).fire
-          //&& outp.instrCnt.changedInstr
-          //&& (
-          //  forFmaxRegFileWrPulseArr(0).addr
-          //  === outp.renamedGprIdxVec(jdx)
-          //)
-        ),
-        length=(
-          //myHistRegFileWrPulseVec(jdx).size
-          myTempHistSize
-        ),
-        init=forFmaxRegFileWrPulseArr(0).getZero
-      )
-    )
-
-    for (idx <- 0 until myTempHistSize) {
-      def tempWrPulse = myHistRegFileWrPulseVec(jdx).head
-      //def tempWrPulse = myHistRegFileWrPulseVec(jdx)(idx)
-      //def tempFinalWrPulse = myHistFinalRegFileWrPulseVec(jdx)(idx)
-      //val a = myHistRegFileWrPulseVec(jdx).takenWhen
-
-      //if (idx == 0) {
-      //  when (
-      //    upPayload(1).renamedGprIdxVec.last
-      //    =/= tempWrPulse.addr
-      //  ) {
-      //    myHistFinalRegFileWrPulseVec(jdx)(idx) := (
-      //      tempWrPulse
-      //    )
-      //  } otherwise {
-      //    myHistFinalRegFileWrPulseVec(jdx)(idx) := (
-      //      myHistFinalRegFileWrPulseVec(jdx)(idx).getZero
-      //    )
-      //  }
-      //}
-
-      //if (
-      //  idx < rSavedRegFileWrPulseVec(jdx).size
-      //) {
-        val mySrc = (
-          if (idx == 0) (
-            // I *think* it'll work to not use the `myHistFinal...`,
-            // maybe??
-            // If I'm correct, I think this is because we check
-            // `mySrc.addr` again in the below `switch` statement.
-
-            //myHistFinalRegFileWrPulseVec(jdx)(idx)
-            myHistRegFileWrPulseVec(jdx)(idx)
-          ) else ( // if (idx > 0)
-            rSavedRegFileWrPulseVec(jdx)(idx - 1)
-          )
-        )
-        val myDst = (
-          if (idx < rSavedRegFileWrPulseVec(jdx).size) (
-            Some(rSavedRegFileWrPulseVec(jdx)(idx))
-          ) else ( // if (idx > 0)
-            // just so we have a value
-            //rSavedRegFileWrPulseVec(jdx).last
-            None
-          )
-        )
-
-        myHistFinalRegFileWrPulseVec(jdx)(idx) := (
-          myHistFinalRegFileWrPulseVec(jdx)(idx).getZero
-          //myDst
-          //RegNext(
-          //  myHistFinalRegFileWrPulseVec(jdx)(idx),
-          //  init=myHistFinalRegFileWrPulseVec(jdx)(idx).getZero
-          //)
-        )
-
-        switch (
-          tempWrPulse.fire
-          ## (
-            upPayload(1).renamedGprIdxVec.last
-            === mySrc.addr
-          )
-        ) {
-          is (M"10") {
-            if (myDst != None) {
-              myDst.get := mySrc
-            }
-            myHistFinalRegFileWrPulseVec(jdx)(idx) := mySrc
-          }
-          is (
-            //M"11"
-            M"-1"
-          ) {
-            if (myDst != None) {
-              myDst.get := myDst.get.getZero
-            }
-            //myDst.valid := False
-            myHistFinalRegFileWrPulseVec(jdx)(idx) := mySrc.getZero
-          }
-          default {
-          }
-        }
-        //myHistFinalRegFileWrPulseVec(jdx)(idx + 1) := myDst
-
-        //when (
-        //  tempWrPulse.fire
-        //) {
-        //  if (idx == 0) {
-        //    //rSavedRegFileWrPulseVec(jdx)(idx) := (
-        //    //  
-        //    //)
-        //  } else {
-        //    //rSavedRegFileWrPulseVec(jdx)(idx) := (
-        //    //  
-        //    //)
-        //  }
-        //}
-      //} 
-      //else { // if (idx > 0)
-      //  //val mySrc = (
-      //  //  if (idx == 1) (
-      //  //    myHistFinalRegFileWrPulseVec(jdx)(idx)
-      //  //  ) else ( // if (idx == 1)
-      //  //    rSavedRegFileWrPulseVec(jdx)(idx - 2)
-      //  //  )
-      //  //)
-      //  //val myDst = (
-      //  //  //if (idx == 1) (
-      //  //    rSavedRegFileWrPulseVec(jdx)(idx - 1)
-      //  //  //) else ( // if (idx == 1)
-      //  //  //  rSavedRegFileWrPulseVec(jdx)(idx - 2)
-      //  //  //)
-      //  //)
-      //}
-
-      //if (idx == 0) {
-      //  when (
-      //    upPayload(1).renamedGprIdxVec.last
-      //    =/= tempWrPulse.addr
-      //  ) {
-      //    myHistFinalRegFileWrPulseVec(jdx)(idx) := (
-      //      tempWrPulse
-      //    )
-      //  } otherwise {
-      //    myHistFinalRegFileWrPulseVec(jdx)(idx) := (
-      //      myHistFinalRegFileWrPulseVec(jdx)(idx).getZero
-      //    )
-      //  }
-      //  //switch (
-      //  //  tempWrPulse.fire
-      //  //  ## (
-      //  //    upPayload(1).renamedGprIdxVec.last
-      //  //    === tempWrPulse.addr
-      //  //  )
-      //  //) {
-      //  //  is (
-      //  //    M"00"
-      //  //  ) {
-      //  //    myHistFinalRegFileWrPulseVec(jdx)(idx) := {
-      //  //      //Mux(
-      //  //      //  tempWr
-      //  //      //)
-      //  //      tempWrPulse
-      //  //    }
-      //  //  }
-      //  //}
-      //} else { // if (idx > 0)
-      //  val mySrc = (
-      //    if (idx == 1) (
-      //      myHistFinalRegFileWrPulseVec(jdx)(idx)
-      //    ) else ( // if (idx == 1)
-      //      rSavedRegFileWrPulseVec(jdx)(idx - 2)
-      //    )
-      //  )
-      //  val myDst = (
-      //    //if (idx == 1) (
-      //      rSavedRegFileWrPulseVec(jdx)(idx - 1)
-      //    //) else ( // if (idx == 1)
-      //    //  rSavedRegFileWrPulseVec(jdx)(idx - 2)
-      //    //)
-      //  )
-
-      //  //when (
-      //  //  upPayload(1).renamedGprIdxVec.last
-      //  //  === tempWrPulse.addr
-      //  //) {
-      //  //  myHistFinalRegFileWrPulseVec(jdx)(idx) := (
-      //  //    tempWrPulse
-      //  //  )
-      //  //} otherwise {
-      //  //  myHistFinalRegFileWrPulseVec(jdx)(idx) := (
-      //  //    myHistFinalRegFileWrPulseVec(jdx)(idx).getZero
-      //  //  )
-      //  //}
-      //  //switch (
-      //  //  tempWrPulse.fire
-      //  //  ## (
-      //  //    upPayload(1).renamedGprIdxVec.last
-      //  //    === tempWrPulse.addr
-      //  //  )
-      //  //) {
-      //  //}
-
-      //  when (
-      //    myHistFinalRegFileWrPulseVec(jdx).head.fire
-      //  ) {
-      //    // I deemed the two-muxes okay for fmax reasons because we're
-      //    // writing into a 
-      //    myDst := mySrc
-      //  }
-
-      //  //when (
-      //  //  upPayload(1)
-      //  //) {
-      //  //  myDst.valid := True
-      //  //  myDst.payload := mySrc.payload
-      //  //} otherwise {
-      //  //  myDst.valid := False
-      //  //}
-
-      //  //if (idx == 1) {
-      //  //} else { // if (idx > 1)
-      //  //  switch (
-      //  //    tempWrPulse.fire
-      //  //  ) {
-      //  //    rSavedRegFileWrPulseVec(jdx)(idx - 2) := (
-      //  //      rSavedRegFileWrPulseVec(jdx)(idx - 1)
-      //  //    )
-      //  //  }
-      //  //}
-      //  //when (
-      //  //  upPayload(1).renamedGprIdxVec.last
-      //  //  === tempWrPulse.addr
-      //  //) {
-      //  //  myHistFinalRegFileWrPulseVec(jdx)(idx) := (
-      //  //    tempWrPulse
-      //  //  )
-      //  //} otherwise {
-      //  //  myHistFinalRegFileWrPulseVec(jdx)(idx) := (
-      //  //    myHistFinalRegFileWrPulseVec(jdx)(idx).getZero
-      //  //  )
-      //  //}
-      //  //def tempSavedWrPulse = rSavedRegFileWrPulseVec(jdx)(idx - 1)
-
-      //  //myHistFinalRegFileWrPulseVec(jdx)(idx) := (
-      //  //  tempSavedWrPulse
-      //  //)
-      //  //if (idx == 1) {
-      //  //  //rSavedRegFileWrPulseVec(jdx)(idx - 1) := (
-      //  //  //)
-      //  //} else { // if (idx > 1)
-      //  //  switch (
-      //  //    tempFinalWrPulse.fire
-      //  //    ## 
-      //  //  ) {
-      //  //    rSavedRegFileWrPulseVec(jdx)(idx - 2) := (
-      //  //      rSavedRegFileWrPulseVec(jdx)(idx - 1)
-      //  //    )
-      //  //  }
-      //  //}
-      //}
-    }
-
-    //myTempHistFwdValid(jdx).lsb := False
-    myTempHistFwdForceToZero(jdx) := (
-      rSavedMostRecentGprWriteWasNonFwd(
-        upPayload(1).renamedGprIdxVec(jdx)
-      )
-    )
-    //for (idx <- 0 until myTempHistFwdValid(jdx).getWidth) {
-    //  myTempHistFwdValid(jdx)(
-    //    //myTempHistFwdValid(jdx).getWidth - idx - 1
-    //    idx
-    //  ) := (
-    //    myHistFwdInfo(idx + 1).valid
-
-    //    && (
-    //      if (cfg.optScoreboard) (
-    //        (
-    //          upPayload(1).renamedGprIdxVec(jdx)
-    //          === myHistFwdInfo(idx + 1).addr
-    //        )
-    //        //&& !myHistFwdInfo(idx + 1).opIsMemAccess
-    //      ) else (
-    //        upPayload(1).renamedGprIdxVec(jdx)
-    //        === myHistFwdInfo(idx + 1).addr
-    //      )
-    //    )
-    //  )
-    //}
-
-// >>> for idx in range(size):
-// ...     print(idx, (("0" * (size - idx - 1))) + "1" + ("-" * idx))
-// ...     
-// 0 0001
-// 1 001-
-// 2 01--
-// 3 1---
-
-// >>> for idx in range(size):
-// ...     print(idx, ("-" * (size - idx - 1) + "1" + ("0" * idx)))
-// ...     
-// 0 ---1
-// 1 --10
-// 2 -100
-// 3 1000
-    //switch (
-    //  //myTempHistFwdForceToZero(jdx)
-    //  //## 
-    //  myTempHistFwdForceToZero(jdx)
-    //  ## myTempHistFwdValid(jdx)
-    //) {
-    //  val size = myTempHistFwdValid(jdx).getWidth
-    //  for (idx <- 0 until size) {
-    //    is (MaskedLiteral({
-    //      //("-" * idx)
-    //      //+ "1"
-    //      //+ (("0" * (myTempHistFwdValid(jdx).getWidth - idx - 1)))
-    //      //"00" + ("-" * (size - idx - 1) + "1" + ("0" * idx))
-    //      "0" + ("-" * (size - idx - 1) + "1" + ("0" * idx))
-    //    })) {
-    //      //upPayload(1).forFmaxFwdIdx(jdx) := idx + 1
-    //    }
-    //  }
-    //  default {
-    //    //upPayload(1).forFmaxFwdIdx(jdx) := (
-    //    //  0x0
-    //    //)
-    //  }
-    //}
-
-    val myFindFirst = myHistFinalRegFileWrPulseVec(jdx).sFindFirst(
-      item => {
-        val temp = (
-          item.fire
-          && (
-            item.addr
-            === upPayload(1).renamedGprIdxVec(jdx)
-          )
-        )
-        temp
-      }
-    )
-
-    myBubbleCondMostVec(jdx) := (
-      !LcvOrR(upPayload(1).forFmaxFwdIdx(jdx))
-      && myTempHistFwdForceToZero(jdx)
-      && !myFindFirst._1
-    )
-
-    when (
-      myFindFirst._1
-    ) {
-      //rSavedMostRecentGprWriteWasNonFwd(
-      //  upPayload(1).renamedGprIdxVec(jdx)
-      //) := (
-      //  False
-      //)
-
-      upPayload(1).myExt(0).rdMemWord(jdx) := (
-        myHistRegFileWrPulseVec(jdx)(myFindFirst._2).data(0)
-        //myHistFinalRegFileWrPulseVec(jdx)(myFindFirst._2).data(0)
-      )
-    }
-  }
-
-  when (
-    myHistRegFileWrPulseVec.head.head.fire
-  ) {
-    rSavedMostRecentGprWriteWasNonFwd(
-      myHistRegFileWrPulseVec.head.head.addr
-    ) := (
-      False
-    )
-  }
-
-  down(pNonFwdHandleStall).allowOverride
-  down(pNonFwdHandleStall) := upPayload(1)
-
-  when (
-    !myShouldIgnoreInstr
-    //&& !LcvOrR(upPayload(1).forFmaxFwdIdx(jdx))
-    //&& myTempHistFwdForceToZero(jdx)
-    && LcvOrR(myBubbleCondMostVec)
-  ) {
-    cNonFwdHandleStall.duplicateIt()
-    down(pNonFwdHandleStall).setAsBubbleMain(
-      None
-    )
-    //down(pNonFwdHandleStall).instrCnt.changedInstr := False
-    down(pNonFwdHandleStall).instrCnt.myPsIdFwdBubble.head := True
-  }
-
-  //when (
-  //  myShouldIgnoreInstr
-  //) {
-  //  rSavedMostRecentGprWriteWasNonFwd := 0x0
-  //}
-}
+//case class SnowHousePipeStageNonFwdHandleStall(
+//  val args: SnowHousePipeStageArgs,
+//  val psExSetPc: Flow[SnowHousePsExSetPcPayload],
+//  //val myScoreboardCommitStm: Stream[SnowHouseScoreboardCommitPayload],
+//  //val myScoreboardBubbleRetireStm:
+//  //  // needed because bubbles still need to have tagging info
+//  //  // erased from psNonFwdHandleStall
+//  //  Stream[SnowHouseScoreboardCommitPayload],
+//  forFmaxRegFileWrPulseArr: Seq[
+//    Flow[
+//      PipeSimpleDualPortMemDrivePayload[
+//        Vec[UInt]
+//      ]
+//    ]
+//  ],
+//) extends Area {
+//  def cfg = args.cfg
+//  def cNonFwdHandleStall = args.link
+//  def down = cNonFwdHandleStall.down
+//  def up = cNonFwdHandleStall.up
+//  def pPrev = args.prevPayload
+//  def pNonFwdHandleStall = args.currPayload
+//
+//  require(
+//    cfg.optScoreboard
+//  )
+//
+//  def doOooIssue = (
+//    cfg.optScoreboardOooIssueWindow != None
+//  )
+//
+//  require(
+//    doOooIssue
+//  )
+//
+//  require(
+//    // probably redundant, but just in case...
+//    cfg.optForFmax
+//  )
+//
+//
+//  val upPayload = Vec.fill(2)(
+//    SnowHousePipePayload(cfg=cfg)
+//  )
+//  //upPayload(0) := up(pId)
+//  upPayload(0) := RegNext(upPayload(0), init=upPayload(0).getZero)
+//  upPayload(1) := RegNext(upPayload(1), init=upPayload(1).getZero)
+//  upPayload(1).allowOverride
+//
+//  when (
+//    up.isValid
+//  ) {
+//    upPayload(0) := up(pPrev)
+//    upPayload(1) := upPayload(0)
+//  }
+//
+//  val rMyPsExSetPcState = RegInit(False)
+//
+//  when (!rMyPsExSetPcState) {
+//    when (psExSetPc.fire) {
+//      rMyPsExSetPcState := True
+//    }
+//  } otherwise {
+//    when (
+//      up.isFiring
+//      && upPayload(1).regPcSetItCnt(0).lsb
+//    ) {
+//      rMyPsExSetPcState := False
+//    }
+//  }
+//
+//  def calcMyShouldIgnoreInstr(
+//    somePayload: SnowHousePipePayload,
+//  ) = (
+//    (
+//      (
+//        psExSetPc.fire
+//        || (
+//          rMyPsExSetPcState
+//          //&& !upPayload(1).regPcSetItCnt(0).lsb
+//          && !somePayload.regPcSetItCnt(0).lsb
+//        )
+//      )
+//    )
+//  )
+//
+//  val myShouldIgnoreInstr = calcMyShouldIgnoreInstr(
+//    somePayload=upPayload(1)
+//  )
+//
+//  //def myRegPcRange = (
+//  //  upPayload(1).regPc.high downto log2Up(cfg.instrSizeBytes)
+//  //)
+//
+//  //case class MyFwdInfo(
+//  //) extends Bundle {
+//  //  val valid = Bool()
+//  //  val addr = UInt(log2Up(cfg.numRenamedGprs) bits)
+//  //  val branchMispredictEtcForceToZero = Bool()
+//  //}
+//
+//  val rSavedMostRecentGprWriteWasNonFwd = {
+//    val temp = Reg(UInt(cfg.numRenamedGprs bits))
+//    temp.init(temp.getZero)
+//    temp
+//  }
+//  val myTempSaveOutpCondMost = (
+//    up.isFiring
+//    && !upPayload(1).instrCnt.myPsIdBubble.last
+//  )
+//  //val myTempSaveOutpCond = (
+//  //  myTempSaveOutpCondMost
+//  //  && (
+//  //    !upPayload(1).inpDecodeExt.last.opIsNonFwd
+//  //    && !upPayload(1).instrCnt.myPsIdFwdBubble.head
+//  //  )
+//  //)
+//
+//  when (
+//    //up.isFiring
+//    //&& !upPayload(1).instrCnt.myPsIdBubble.head
+//    myTempSaveOutpCondMost
+//    && upPayload(1).gprIsNonZeroVec.last.last
+//    && (
+//      (
+//        !psExSetPc.fire
+//        && !rMyPsExSetPcState
+//      )
+//      || upPayload(1).regPcSetItCnt(1).lsb
+//    )
+//  ) {
+//    rSavedMostRecentGprWriteWasNonFwd(
+//      upPayload(1).renamedGprIdxVec.last
+//    ) := (
+//      //upPayload(1).splitOp.opIsMemAccess
+//      upPayload(1).splitOp.opIsNonFwd
+//    )
+//  }
+//
+//  //val myHistFwdInfo = {
+//  //  val temp = MyFwdInfo()
+//  //  temp.valid := (
+//  //    (
+//  //      upPayload(1).gprIsNonZeroVec.last.last
+//  //    )
+//  //    && (
+//  //      (
+//  //        !psExSetPc.fire
+//  //        && !rMyPsExSetPcState
+//  //      )
+//  //      || upPayload(1).regPcSetItCnt(1).lsb
+//  //    )
+//  //  )
+//  //  //temp.data := upPayload(1).myExt(0).modMemWord //ram.io.wrData
+//  //  temp.addr := upPayload(1).renamedGprIdxVec.last
+//
+//  //  temp.branchMispredictEtcForceToZero := (
+//  //    (
+//  //      (
+//  //        psExSetPc.fire
+//  //        || rMyPsExSetPcState
+//  //      )
+//  //      && !upPayload(1).regPcSetItCnt(1).lsb
+//  //    )
+//  //  )
+//  //  val myTempHist = History(
+//  //    that=temp,
+//  //    length=(
+//  //      cfg.optForFmaxPsExFwdSize
+//  //      //cfg.optPreFwdForFmaxPsExFwdSize
+//  //    ),
+//  //    when=(
+//  //      myTempSaveOutpCond
+//  //    ),
+//  //    init=temp.getZero
+//  //  )
+//  //  //myTempHist
+//
+//  //  val myFwdInfoVec = Vec.fill(myTempHist.size)(
+//  //    cloneOf(temp)
+//  //  )
+//  //  myFwdInfoVec := myTempHist
+//  //  for (idx <- 0 until myFwdInfoVec.size - 1) {
+//  //    when (
+//  //      myFwdInfoVec(idx).branchMispredictEtcForceToZero
+//  //      //myFwdInfoVec(idx).anyForceToZero
+//  //    ) {
+//  //      // don't forward the EX output of the first instruction
+//  //      // following branch mispredict, etc.
+//
+//  //      //myFwdInfoVec(idx).valid := False
+//  //      //myFwdInfoVec(idx + 1).valid := False
+//  //      for (jdx <- idx + 1 until myFwdInfoVec.size) {
+//  //        myFwdInfoVec(jdx).valid := False
+//  //      }
+//  //    }
+//  //  }
+//  //  myFwdInfoVec
+//  //}
+//  //val myTempHistFwdValid = Vec.fill(
+//  //  cfg.regFileCfg.modRdPortCnt
+//  //)(
+//  //  UInt(myHistFwdInfo.size - 1 bits)
+//  //)
+//  val myTempHistFwdForceToZero = Vec.fill(
+//    cfg.regFileCfg.modRdPortCnt
+//  )(
+//    //Bool()
+//    //UInt(myHistFwdInfo.size - 1 bits)
+//    Bool()
+//  )
+//  def myTempHistSize = (
+//    4
+//  )
+//
+//  val myHistRegFileWrPulseVec = (
+//    Vec.fill(
+//      cfg.regFileCfg.modRdPortCnt
+//    )(
+//      Vec.fill(
+//        // history length
+//        //3
+//        //2
+//        //4
+//        myTempHistSize
+//      )(
+//        cloneOf(forFmaxRegFileWrPulseArr(0))
+//      )
+//    )
+//  )
+//  val rSavedRegFileWrPulseVec = (
+//    Vec.fill(
+//      cfg.regFileCfg.modRdPortCnt
+//    )(
+//      Vec.fill(
+//        // history length
+//        //3
+//        //2
+//        //4
+//        myTempHistSize - 1
+//      )(
+//        RegInit(cloneOf(forFmaxRegFileWrPulseArr(0)).getZero)
+//      )
+//    )
+//  )
+//  val myHistFinalRegFileWrPulseVec = (
+//    Vec.fill(
+//      cfg.regFileCfg.modRdPortCnt
+//    )(
+//      Vec.fill(
+//        // history length
+//        //3
+//        //2
+//        //4
+//        myTempHistSize
+//      )(
+//        cloneOf(forFmaxRegFileWrPulseArr(0))
+//      )
+//    )
+//  )
+//  val myBubbleCondMostVec = (
+//    Vec.fill(cfg.regFileCfg.modRdPortCnt)(
+//      Bool()
+//    )
+//  )
+//
+//  //when (
+//  //  !myShouldIgnoreInstr
+//  //  && !LcvOrR(upPayload(1).forFmaxFwdIdx(jdx))
+//  //  && myTempHistFwdForceToZero(jdx)
+//  //) {
+//  //  cNonFwdHandleStall.duplicateIt()
+//  //  down(pNonFwdHandleStall).setAsBubbleMain(
+//  //    None
+//  //  )
+//  //}
+//
+//  for (jdx <- 0 until cfg.regFileCfg.modRdPortCnt) {
+//    myHistRegFileWrPulseVec(jdx) := (
+//      History(
+//        that={
+//          forFmaxRegFileWrPulseArr(0)
+//        },
+//        when=(
+//          forFmaxRegFileWrPulseArr(0).fire
+//          //&& outp.instrCnt.changedInstr
+//          //&& (
+//          //  forFmaxRegFileWrPulseArr(0).addr
+//          //  === outp.renamedGprIdxVec(jdx)
+//          //)
+//        ),
+//        length=(
+//          //myHistRegFileWrPulseVec(jdx).size
+//          myTempHistSize
+//        ),
+//        init=forFmaxRegFileWrPulseArr(0).getZero
+//      )
+//    )
+//
+//    for (idx <- 0 until myTempHistSize) {
+//      def tempWrPulse = myHistRegFileWrPulseVec(jdx).head
+//      //def tempWrPulse = myHistRegFileWrPulseVec(jdx)(idx)
+//      //def tempFinalWrPulse = myHistFinalRegFileWrPulseVec(jdx)(idx)
+//      //val a = myHistRegFileWrPulseVec(jdx).takenWhen
+//
+//      //if (idx == 0) {
+//      //  when (
+//      //    upPayload(1).renamedGprIdxVec.last
+//      //    =/= tempWrPulse.addr
+//      //  ) {
+//      //    myHistFinalRegFileWrPulseVec(jdx)(idx) := (
+//      //      tempWrPulse
+//      //    )
+//      //  } otherwise {
+//      //    myHistFinalRegFileWrPulseVec(jdx)(idx) := (
+//      //      myHistFinalRegFileWrPulseVec(jdx)(idx).getZero
+//      //    )
+//      //  }
+//      //}
+//
+//      //if (
+//      //  idx < rSavedRegFileWrPulseVec(jdx).size
+//      //) {
+//        val mySrc = (
+//          if (idx == 0) (
+//            // I *think* it'll work to not use the `myHistFinal...`,
+//            // maybe??
+//            // If I'm correct, I think this is because we check
+//            // `mySrc.addr` again in the below `switch` statement.
+//
+//            //myHistFinalRegFileWrPulseVec(jdx)(idx)
+//            myHistRegFileWrPulseVec(jdx)(idx)
+//          ) else ( // if (idx > 0)
+//            rSavedRegFileWrPulseVec(jdx)(idx - 1)
+//          )
+//        )
+//        val myDst = (
+//          if (idx < rSavedRegFileWrPulseVec(jdx).size) (
+//            Some(rSavedRegFileWrPulseVec(jdx)(idx))
+//          ) else ( // if (idx > 0)
+//            // just so we have a value
+//            //rSavedRegFileWrPulseVec(jdx).last
+//            None
+//          )
+//        )
+//
+//        myHistFinalRegFileWrPulseVec(jdx)(idx) := (
+//          myHistFinalRegFileWrPulseVec(jdx)(idx).getZero
+//          //myDst
+//          //RegNext(
+//          //  myHistFinalRegFileWrPulseVec(jdx)(idx),
+//          //  init=myHistFinalRegFileWrPulseVec(jdx)(idx).getZero
+//          //)
+//        )
+//
+//        switch (
+//          tempWrPulse.fire
+//          ## (
+//            upPayload(1).renamedGprIdxVec.last
+//            === mySrc.addr
+//          )
+//        ) {
+//          is (M"10") {
+//            if (myDst != None) {
+//              myDst.get := mySrc
+//            }
+//            myHistFinalRegFileWrPulseVec(jdx)(idx) := mySrc
+//          }
+//          is (
+//            //M"11"
+//            M"-1"
+//          ) {
+//            if (myDst != None) {
+//              myDst.get := myDst.get.getZero
+//            }
+//            //myDst.valid := False
+//            myHistFinalRegFileWrPulseVec(jdx)(idx) := mySrc.getZero
+//          }
+//          default {
+//          }
+//        }
+//        //myHistFinalRegFileWrPulseVec(jdx)(idx + 1) := myDst
+//
+//        //when (
+//        //  tempWrPulse.fire
+//        //) {
+//        //  if (idx == 0) {
+//        //    //rSavedRegFileWrPulseVec(jdx)(idx) := (
+//        //    //  
+//        //    //)
+//        //  } else {
+//        //    //rSavedRegFileWrPulseVec(jdx)(idx) := (
+//        //    //  
+//        //    //)
+//        //  }
+//        //}
+//      //} 
+//      //else { // if (idx > 0)
+//      //  //val mySrc = (
+//      //  //  if (idx == 1) (
+//      //  //    myHistFinalRegFileWrPulseVec(jdx)(idx)
+//      //  //  ) else ( // if (idx == 1)
+//      //  //    rSavedRegFileWrPulseVec(jdx)(idx - 2)
+//      //  //  )
+//      //  //)
+//      //  //val myDst = (
+//      //  //  //if (idx == 1) (
+//      //  //    rSavedRegFileWrPulseVec(jdx)(idx - 1)
+//      //  //  //) else ( // if (idx == 1)
+//      //  //  //  rSavedRegFileWrPulseVec(jdx)(idx - 2)
+//      //  //  //)
+//      //  //)
+//      //}
+//
+//      //if (idx == 0) {
+//      //  when (
+//      //    upPayload(1).renamedGprIdxVec.last
+//      //    =/= tempWrPulse.addr
+//      //  ) {
+//      //    myHistFinalRegFileWrPulseVec(jdx)(idx) := (
+//      //      tempWrPulse
+//      //    )
+//      //  } otherwise {
+//      //    myHistFinalRegFileWrPulseVec(jdx)(idx) := (
+//      //      myHistFinalRegFileWrPulseVec(jdx)(idx).getZero
+//      //    )
+//      //  }
+//      //  //switch (
+//      //  //  tempWrPulse.fire
+//      //  //  ## (
+//      //  //    upPayload(1).renamedGprIdxVec.last
+//      //  //    === tempWrPulse.addr
+//      //  //  )
+//      //  //) {
+//      //  //  is (
+//      //  //    M"00"
+//      //  //  ) {
+//      //  //    myHistFinalRegFileWrPulseVec(jdx)(idx) := {
+//      //  //      //Mux(
+//      //  //      //  tempWr
+//      //  //      //)
+//      //  //      tempWrPulse
+//      //  //    }
+//      //  //  }
+//      //  //}
+//      //} else { // if (idx > 0)
+//      //  val mySrc = (
+//      //    if (idx == 1) (
+//      //      myHistFinalRegFileWrPulseVec(jdx)(idx)
+//      //    ) else ( // if (idx == 1)
+//      //      rSavedRegFileWrPulseVec(jdx)(idx - 2)
+//      //    )
+//      //  )
+//      //  val myDst = (
+//      //    //if (idx == 1) (
+//      //      rSavedRegFileWrPulseVec(jdx)(idx - 1)
+//      //    //) else ( // if (idx == 1)
+//      //    //  rSavedRegFileWrPulseVec(jdx)(idx - 2)
+//      //    //)
+//      //  )
+//
+//      //  //when (
+//      //  //  upPayload(1).renamedGprIdxVec.last
+//      //  //  === tempWrPulse.addr
+//      //  //) {
+//      //  //  myHistFinalRegFileWrPulseVec(jdx)(idx) := (
+//      //  //    tempWrPulse
+//      //  //  )
+//      //  //} otherwise {
+//      //  //  myHistFinalRegFileWrPulseVec(jdx)(idx) := (
+//      //  //    myHistFinalRegFileWrPulseVec(jdx)(idx).getZero
+//      //  //  )
+//      //  //}
+//      //  //switch (
+//      //  //  tempWrPulse.fire
+//      //  //  ## (
+//      //  //    upPayload(1).renamedGprIdxVec.last
+//      //  //    === tempWrPulse.addr
+//      //  //  )
+//      //  //) {
+//      //  //}
+//
+//      //  when (
+//      //    myHistFinalRegFileWrPulseVec(jdx).head.fire
+//      //  ) {
+//      //    // I deemed the two-muxes okay for fmax reasons because we're
+//      //    // writing into a 
+//      //    myDst := mySrc
+//      //  }
+//
+//      //  //when (
+//      //  //  upPayload(1)
+//      //  //) {
+//      //  //  myDst.valid := True
+//      //  //  myDst.payload := mySrc.payload
+//      //  //} otherwise {
+//      //  //  myDst.valid := False
+//      //  //}
+//
+//      //  //if (idx == 1) {
+//      //  //} else { // if (idx > 1)
+//      //  //  switch (
+//      //  //    tempWrPulse.fire
+//      //  //  ) {
+//      //  //    rSavedRegFileWrPulseVec(jdx)(idx - 2) := (
+//      //  //      rSavedRegFileWrPulseVec(jdx)(idx - 1)
+//      //  //    )
+//      //  //  }
+//      //  //}
+//      //  //when (
+//      //  //  upPayload(1).renamedGprIdxVec.last
+//      //  //  === tempWrPulse.addr
+//      //  //) {
+//      //  //  myHistFinalRegFileWrPulseVec(jdx)(idx) := (
+//      //  //    tempWrPulse
+//      //  //  )
+//      //  //} otherwise {
+//      //  //  myHistFinalRegFileWrPulseVec(jdx)(idx) := (
+//      //  //    myHistFinalRegFileWrPulseVec(jdx)(idx).getZero
+//      //  //  )
+//      //  //}
+//      //  //def tempSavedWrPulse = rSavedRegFileWrPulseVec(jdx)(idx - 1)
+//
+//      //  //myHistFinalRegFileWrPulseVec(jdx)(idx) := (
+//      //  //  tempSavedWrPulse
+//      //  //)
+//      //  //if (idx == 1) {
+//      //  //  //rSavedRegFileWrPulseVec(jdx)(idx - 1) := (
+//      //  //  //)
+//      //  //} else { // if (idx > 1)
+//      //  //  switch (
+//      //  //    tempFinalWrPulse.fire
+//      //  //    ## 
+//      //  //  ) {
+//      //  //    rSavedRegFileWrPulseVec(jdx)(idx - 2) := (
+//      //  //      rSavedRegFileWrPulseVec(jdx)(idx - 1)
+//      //  //    )
+//      //  //  }
+//      //  //}
+//      //}
+//    }
+//
+//    //myTempHistFwdValid(jdx).lsb := False
+//    myTempHistFwdForceToZero(jdx) := (
+//      rSavedMostRecentGprWriteWasNonFwd(
+//        upPayload(1).renamedGprIdxVec(jdx)
+//      )
+//    )
+//    //for (idx <- 0 until myTempHistFwdValid(jdx).getWidth) {
+//    //  myTempHistFwdValid(jdx)(
+//    //    //myTempHistFwdValid(jdx).getWidth - idx - 1
+//    //    idx
+//    //  ) := (
+//    //    myHistFwdInfo(idx + 1).valid
+//
+//    //    && (
+//    //      if (cfg.optScoreboard) (
+//    //        (
+//    //          upPayload(1).renamedGprIdxVec(jdx)
+//    //          === myHistFwdInfo(idx + 1).addr
+//    //        )
+//    //        //&& !myHistFwdInfo(idx + 1).opIsMemAccess
+//    //      ) else (
+//    //        upPayload(1).renamedGprIdxVec(jdx)
+//    //        === myHistFwdInfo(idx + 1).addr
+//    //      )
+//    //    )
+//    //  )
+//    //}
+//
+//// >>> for idx in range(size):
+//// ...     print(idx, (("0" * (size - idx - 1))) + "1" + ("-" * idx))
+//// ...     
+//// 0 0001
+//// 1 001-
+//// 2 01--
+//// 3 1---
+//
+//// >>> for idx in range(size):
+//// ...     print(idx, ("-" * (size - idx - 1) + "1" + ("0" * idx)))
+//// ...     
+//// 0 ---1
+//// 1 --10
+//// 2 -100
+//// 3 1000
+//    //switch (
+//    //  //myTempHistFwdForceToZero(jdx)
+//    //  //## 
+//    //  myTempHistFwdForceToZero(jdx)
+//    //  ## myTempHistFwdValid(jdx)
+//    //) {
+//    //  val size = myTempHistFwdValid(jdx).getWidth
+//    //  for (idx <- 0 until size) {
+//    //    is (MaskedLiteral({
+//    //      //("-" * idx)
+//    //      //+ "1"
+//    //      //+ (("0" * (myTempHistFwdValid(jdx).getWidth - idx - 1)))
+//    //      //"00" + ("-" * (size - idx - 1) + "1" + ("0" * idx))
+//    //      "0" + ("-" * (size - idx - 1) + "1" + ("0" * idx))
+//    //    })) {
+//    //      //upPayload(1).forFmaxFwdIdx(jdx) := idx + 1
+//    //    }
+//    //  }
+//    //  default {
+//    //    //upPayload(1).forFmaxFwdIdx(jdx) := (
+//    //    //  0x0
+//    //    //)
+//    //  }
+//    //}
+//
+//    val myFindFirst = myHistFinalRegFileWrPulseVec(jdx).sFindFirst(
+//      item => {
+//        val temp = (
+//          item.fire
+//          && (
+//            item.addr
+//            === upPayload(1).renamedGprIdxVec(jdx)
+//          )
+//        )
+//        temp
+//      }
+//    )
+//
+//    myBubbleCondMostVec(jdx) := (
+//      !LcvOrR(upPayload(1).forFmaxFwdIdx(jdx))
+//      && myTempHistFwdForceToZero(jdx)
+//      && !myFindFirst._1
+//    )
+//
+//    when (
+//      myFindFirst._1
+//    ) {
+//      //rSavedMostRecentGprWriteWasNonFwd(
+//      //  upPayload(1).renamedGprIdxVec(jdx)
+//      //) := (
+//      //  False
+//      //)
+//
+//      upPayload(1).myExt(0).rdMemWord(jdx) := (
+//        myHistRegFileWrPulseVec(jdx)(myFindFirst._2).data(0)
+//        //myHistFinalRegFileWrPulseVec(jdx)(myFindFirst._2).data(0)
+//      )
+//    }
+//  }
+//
+//  when (
+//    myHistRegFileWrPulseVec.head.head.fire
+//  ) {
+//    rSavedMostRecentGprWriteWasNonFwd(
+//      myHistRegFileWrPulseVec.head.head.addr
+//    ) := (
+//      False
+//    )
+//  }
+//
+//  down(pNonFwdHandleStall).allowOverride
+//  down(pNonFwdHandleStall) := upPayload(1)
+//
+//  when (
+//    !myShouldIgnoreInstr
+//    //&& !LcvOrR(upPayload(1).forFmaxFwdIdx(jdx))
+//    //&& myTempHistFwdForceToZero(jdx)
+//    && LcvOrR(myBubbleCondMostVec)
+//  ) {
+//    cNonFwdHandleStall.duplicateIt()
+//    down(pNonFwdHandleStall).setAsBubbleMain(
+//      None
+//    )
+//    //down(pNonFwdHandleStall).instrCnt.changedInstr := False
+//    down(pNonFwdHandleStall).instrCnt.myPsIdFwdBubble.head := True
+//  }
+//
+//  //when (
+//  //  myShouldIgnoreInstr
+//  //) {
+//  //  rSavedMostRecentGprWriteWasNonFwd := 0x0
+//  //}
+//}
 
 //private[libsnowhouse] object PcChangeState
 //extends SpinalEnum(defaultEncoding=binarySequential) {

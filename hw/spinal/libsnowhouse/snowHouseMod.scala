@@ -1255,12 +1255,17 @@ case class SnowHousePerfCntList(
   ) generate (
     SnowHousePerfCnt(cfg=cfg)
   )
-  val myPsScoreboardCheckUpCnt = (
+  val myPsScoreboardCheckFrontUpCnt = (
     cfg.optScoreboard
   ) generate (
     SnowHousePerfCnt(cfg=cfg)
   )
   val myPsPreFwdUpCnt = SnowHousePerfCnt(cfg=cfg)
+  val myPsScoreboardCheckBackUpCnt = (
+    cfg.optScoreboard
+  ) generate (
+    SnowHousePerfCnt(cfg=cfg)
+  )
   val myPsExUpCnt = SnowHousePerfCnt(cfg=cfg)
   val myPsWbUpCnt = SnowHousePerfCnt(cfg=cfg)
   val myPsWbRegFileWrPulseCnt = SnowHousePerfCnt(cfg=cfg)
@@ -2251,11 +2256,6 @@ private[libsnowhouse] case class SnowHouseForFmax(
     cfg=cfg,
     doDecodeFunc=cfg.doInstrDecodeFunc
   )
-  //val psScoreboardCheck = (
-  //  cfg.optScoreboard
-  //) generate (
-  //  SnowHouseForFmaxPipeStageScoreboardCheck(cfg=cfg)
-  //)
   //val psScoreboardReadGprs = (
   //  cfg.optScoreboard
   //) generate (
@@ -2267,12 +2267,26 @@ private[libsnowhouse] case class SnowHouseForFmax(
     SnowHouseForFmaxPipeStageRegRename(cfg=cfg)
   )
 
-  val psScoreboardCheck = (
+  val psScoreboardCheckFront = (
     cfg.optScoreboard
+    //&& cfg.optScoreboardOooIssueWindow == None
   ) generate (
-    SnowHouseForFmaxPipeStageScoreboardCheck(cfg=cfg)
+    SnowHouseForFmaxPipeStageScoreboardCheck(
+      cfg=cfg,
+      isFront=true,
+    )
   )
   val psPreFwd = SnowHouseForFmaxPipeStagePreFwd(cfg=cfg)
+
+  val psScoreboardCheckBack = (
+    cfg.optScoreboard
+    //&& cfg.optScoreboardOooIssueWindow == None
+  ) generate (
+    SnowHouseForFmaxPipeStageScoreboardCheck(
+      cfg=cfg,
+      isFront=false,
+    )
+  )
   //val psNonFwdHandleStall = (
   //  cfg.optScoreboard
   //  && cfg.optScoreboardOooIssueWindow != None // doOooIssue
@@ -2307,10 +2321,10 @@ private[libsnowhouse] case class SnowHouseForFmax(
       )
     }
   }
-  if (io.perfCntList.myPsScoreboardCheckUpCnt != null) {
-    when (!psScoreboardCheck.io.up.fire) {
-      io.perfCntList.myPsScoreboardCheckUpCnt.stallCnt := (
-        io.perfCntList.myPsScoreboardCheckUpCnt.stallCnt + 1 
+  if (io.perfCntList.myPsScoreboardCheckFrontUpCnt != null) {
+    when (!psScoreboardCheckFront.io.up.fire) {
+      io.perfCntList.myPsScoreboardCheckFrontUpCnt.stallCnt := (
+        io.perfCntList.myPsScoreboardCheckFrontUpCnt.stallCnt + 1 
       )
     }
   }
@@ -2318,6 +2332,13 @@ private[libsnowhouse] case class SnowHouseForFmax(
     when (!psPreFwd.io.up.fire) {
       io.perfCntList.myPsPreFwdUpCnt.stallCnt := (
         io.perfCntList.myPsPreFwdUpCnt.stallCnt + 1 
+      )
+    }
+  }
+  if (io.perfCntList.myPsScoreboardCheckBackUpCnt != null) {
+    when (!psScoreboardCheckBack.io.up.fire) {
+      io.perfCntList.myPsScoreboardCheckBackUpCnt.stallCnt := (
+        io.perfCntList.myPsScoreboardCheckBackUpCnt.stallCnt + 1 
       )
     }
   }
@@ -2379,11 +2400,11 @@ private[libsnowhouse] case class SnowHouseForFmax(
 
     if (cfg.optRegRename) {
       psRegRename.io.up << psId.io.down
-      psScoreboardCheck.io.up << psRegRename.io.down
+      psScoreboardCheckFront.io.up << psRegRename.io.down
     } else {
-      psScoreboardCheck.io.up << psId.io.down
+      psScoreboardCheckFront.io.up << psId.io.down
     }
-    psPreFwd.io.up << psScoreboardCheck.io.down
+    psPreFwd.io.up << psScoreboardCheckFront.io.down
   } else {
     psPreFwd.io.up <-/< psId.io.down
   }
@@ -2545,12 +2566,12 @@ private[libsnowhouse] case class SnowHouseForFmax(
   //psPreFwd.io.up << myRegFileRdDataPipeLast
   //psEx.io.up << psPreFwd.io.down
 
-  //if (psNonFwdHandleStall != null) {
-  //  psNonFwdHandleStall.io.up << myRegFileRdDataPipeLast
-  //  psEx.io.up << psNonFwdHandleStall.io.down
-  //} else {
+  if (psScoreboardCheckBack != null) {
+    psScoreboardCheckBack.io.up << myRegFileRdDataPipeLast
+    psEx.io.up << psScoreboardCheckBack.io.down
+  } else {
     psEx.io.up << myRegFileRdDataPipeLast
-  //}
+  }
   val myPostExPreWbStmVec = (
     //cfg.optForFmaxPsExFwdSize > 0
     cfg.optForFmax
@@ -2661,8 +2682,11 @@ private[libsnowhouse] case class SnowHouseForFmax(
     //  psWb.io.commitEtc.myRegFileWrPulse
     //)
     psWb.io.myScoreboardSavedGprTagVec <> (
-      psScoreboardCheck.io.myScoreboardSavedGprTagVec
+      psScoreboardCheckFront.io.myScoreboardSavedGprTagVec
     )
+    //psWb.io.myScoreboardSavedGprTagVec <> (
+    //  psScoreboardCheckBack.io.myScoreboardSavedGprTagVec
+    //)
   } else {
     psPreFwd.io.myRegFileWrPulse << (
       psWb.io.commitEtc.myRegFileWrPulse
@@ -2704,12 +2728,38 @@ private[libsnowhouse] case class SnowHouseForFmax(
     //psScoreboardCheck.io.myScoreboardCommit << (
     //  psWb.io.commitEtc.scoreboardTag
     //)
-    psScoreboardCheck.io.myScoreboardCommit <-< (
+    psScoreboardCheckFront.io.myScoreboardCommit <-< (
       psWb.io.commitEtc.scoreboardCommit
     )
-    psScoreboardCheck.io.myScoreboardBubbleRetire <-< (
+    psScoreboardCheckFront.io.myScoreboardBubbleRetire <-< (
       psWb.io.commitEtc.scoreboardBubbleRetire
     )
+
+    //psScoreboardCheckBack.io.myScoreboardCommit <-< (
+    //  psWb.io.commitEtc.scoreboardCommit
+    //)
+    //psScoreboardCheckBack.io.myScoreboardBubbleRetire <-< (
+    //  psWb.io.commitEtc.scoreboardBubbleRetire
+    //)
+    psScoreboardCheckBack.io.myScoreboardCommit.valid := (
+      RegNext(psWb.io.commitEtc.scoreboardCommit.valid, init=False)
+    )
+    psScoreboardCheckBack.io.myScoreboardCommit.payload := (
+      RegNext(
+        psWb.io.commitEtc.scoreboardCommit.payload,
+        init=psWb.io.commitEtc.scoreboardCommit.payload.getZero
+      )
+    )
+    psScoreboardCheckBack.io.myScoreboardBubbleRetire.valid := (
+      RegNext(psWb.io.commitEtc.scoreboardBubbleRetire.valid, init=False)
+    )
+    psScoreboardCheckBack.io.myScoreboardBubbleRetire.payload := (
+      RegNext(
+        psWb.io.commitEtc.scoreboardBubbleRetire.payload,
+        init=psWb.io.commitEtc.scoreboardBubbleRetire.payload.getZero
+      )
+    )
+
     //psScoreboardCheck.io.myScoreboardCommit << (
     //  psWb.io.commitEtc.scoreboardCommmit
     //)
@@ -2739,7 +2789,8 @@ private[libsnowhouse] case class SnowHouseForFmax(
   //  psNonFwdHandleStall.io.psExSetPc << psExSetPc
   //}
   if (cfg.optScoreboard) {
-    psScoreboardCheck.io.psExSetPc << psExSetPc
+    psScoreboardCheckFront.io.psExSetPc << psExSetPc
+    psScoreboardCheckBack.io.psExSetPc << psExSetPc
   }
 
   //if (cfg.optScoreboard) {
