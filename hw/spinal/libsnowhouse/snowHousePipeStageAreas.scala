@@ -6926,6 +6926,7 @@ case class SnowHousePipeStageScoreboardCheck(
             !somePayload.splitOp.opIsNonFwd
           )
           //&& !myShouldIgnoreInstr
+          && upPayload(1).instrCnt.changedInstr
         )
       )
       val myFwdCond = (
@@ -7010,6 +7011,7 @@ case class SnowHousePipeStageScoreboardCheck(
             somePayload.splitOp.opIsNonFwd
           )
           //&& !myShouldIgnoreInstr
+          && upPayload(1).instrCnt.changedInstr
         )
       )
       val myNonFwdCond = (
@@ -7175,80 +7177,80 @@ case class SnowHousePipeStageScoreboardCheck(
     //myRightGprIdxVec(idx) := myScoreboardCommitStm.renamedGprIdxVec(idx)
   }
 
-  if (!isFront) {
-    def outp = upPayload(1)
-    def upIsFiring = up.isFiring
-    outp.instrCnt.myNonPsIdBubbleEtc := (
-      (
-        (
-          outp.instrCnt.reorderBufIdx
-          =/= (
-            RegNextWhen(
-              outp.instrCnt.reorderBufIdx,
-              cond=(
-                upIsFiring
-                && !outp.instrCnt.myPsIdBubble.last
-                && !outp.instrCnt.myPsIdOtherBubble.last
-                && !outp.instrCnt.myPsIdFwdBubble.last
-                && !outp.instrCnt.myPsIdInFlushBubble.last
-              ),
-            )
-            init(0x0)
-          )
-          && (
-            !outp.instrCnt.myPsIdBubble.last
-            && !outp.instrCnt.myPsIdOtherBubble.last
-            && !outp.instrCnt.myPsIdFwdBubble.last
-            && !outp.instrCnt.myPsIdInFlushBubble.last
-          )
-        )
-        || (
-          //outp.myRegPcVec.head === 0x0
-          !LcvOrR(outp.myRegPcVec.head)
-          && RegNextWhen(
-            False,
-            cond=(
-              upIsFiring
-              && LcvOrR(outp.myRegPcVec.head)
-            ),
-            init=True,
-          )
-        )
-      )
-    )
+  //if (!isFront) {
+  //  def outp = upPayload(1)
+  //  def upIsFiring = up.isFiring
+  //  outp.instrCnt.myNonPsIdBubbleEtc := (
+  //    (
+  //      (
+  //        outp.instrCnt.reorderBufIdx
+  //        =/= (
+  //          RegNextWhen(
+  //            outp.instrCnt.reorderBufIdx,
+  //            cond=(
+  //              upIsFiring
+  //              && !outp.instrCnt.myPsIdBubble.last
+  //              && !outp.instrCnt.myPsIdOtherBubble.last
+  //              && !outp.instrCnt.myPsIdFwdBubble.last
+  //              && !outp.instrCnt.myPsIdInFlushBubble.last
+  //            ),
+  //          )
+  //          init(0x0)
+  //        )
+  //        && (
+  //          !outp.instrCnt.myPsIdBubble.last
+  //          && !outp.instrCnt.myPsIdOtherBubble.last
+  //          && !outp.instrCnt.myPsIdFwdBubble.last
+  //          && !outp.instrCnt.myPsIdInFlushBubble.last
+  //        )
+  //      )
+  //      || (
+  //        //outp.myRegPcVec.head === 0x0
+  //        !LcvOrR(outp.myRegPcVec.head)
+  //        && RegNextWhen(
+  //          False,
+  //          cond=(
+  //            upIsFiring
+  //            && LcvOrR(outp.myRegPcVec.head)
+  //          ),
+  //          init=True,
+  //        )
+  //      )
+  //    )
+  //  )
 
-    outp.instrCnt.changedInstr := (
-      (
-        (
-          outp.instrCnt.reorderBufIdx
-          =/= (
-            RegNextWhen(
-              outp.instrCnt.reorderBufIdx,
-              cond=(
-                upIsFiring
-                && !outp.instrCnt.myPsIdBubble.last
-                && !outp.instrCnt.myPsIdOtherBubble.last
-                && !outp.instrCnt.myPsIdFwdBubble.last
-                && !outp.instrCnt.myPsIdInFlushBubble.last
-              ),
-            )
-            init(0x0)
-          )
-        )
-        || (
-          !LcvOrR(outp.myRegPcVec.head)
-          && RegNextWhen(
-            False,
-            cond=(
-              upIsFiring
-              && LcvOrR(outp.myRegPcVec.head)
-            ),
-            init=True,
-          )
-        )
-      )
-    )
-  }
+  //  outp.instrCnt.changedInstr := (
+  //    (
+  //      (
+  //        outp.instrCnt.reorderBufIdx
+  //        =/= (
+  //          RegNextWhen(
+  //            outp.instrCnt.reorderBufIdx,
+  //            cond=(
+  //              upIsFiring
+  //              && !outp.instrCnt.myPsIdBubble.last
+  //              && !outp.instrCnt.myPsIdOtherBubble.last
+  //              && !outp.instrCnt.myPsIdFwdBubble.last
+  //              && !outp.instrCnt.myPsIdInFlushBubble.last
+  //            ),
+  //          )
+  //          init(0x0)
+  //        )
+  //      )
+  //      || (
+  //        !LcvOrR(outp.myRegPcVec.head)
+  //        && RegNextWhen(
+  //          False,
+  //          cond=(
+  //            upIsFiring
+  //            && LcvOrR(outp.myRegPcVec.head)
+  //          ),
+  //          init=True,
+  //        )
+  //      )
+  //    )
+  //  )
+  //}
 
 
 //// >>> for x in range(8):
@@ -7794,7 +7796,7 @@ case class SnowHousePipeStagePreFwd(
     }
   }
 
-  if (!cfg.optScoreboard) {
+  //if (!cfg.optScoreboard) {
     outp.instrCnt.myNonPsIdBubbleEtc := (
       (
         (
@@ -7865,7 +7867,7 @@ case class SnowHousePipeStagePreFwd(
         )
       )
     )
-  }
+  //}
 }
 
 //case class SnowHousePipeStageNonFwdHandleStall(
