@@ -7107,13 +7107,13 @@ case class SnowHousePipeStageScoreboardCheck(
     someUpPayload0: SnowHousePipePayload,
     idx: Int
   ) = (
-    if (isFront) (
+    //if (isFront) (
       someUpPayload0.instrCnt.myPsIdInFlushBubble(idx)
-    ) else (
-      //someUpPayload0.instrCnt.myPsIdInFlushBubble(idx)
-      //|| 
-      !someUpPayload0.instrCnt.changedInstr
-    )
+    //) else (
+    //  //someUpPayload0.instrCnt.myPsIdInFlushBubble(idx)
+    //  //|| 
+    //  !someUpPayload0.instrCnt.changedInstr
+    //)
   )
 
   //upPayload(1).branchTgtBufElem(1) := (
