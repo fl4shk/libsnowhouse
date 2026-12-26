@@ -7108,6 +7108,7 @@ case class SnowHousePipeStageScoreboardCheck(
     idx: Int
   ) = (
     someUpPayload0.instrCnt.myPsIdInFlushBubble(idx)
+    || !someUpPayload0.instrCnt.changedInstr
   )
 
   //upPayload(1).branchTgtBufElem(1) := (
