@@ -4913,7 +4913,9 @@ case class SnowHousePipeStageScoreboardCheck(
     )
   }
 
-  val rMyGprTagVec = {
+  val rMyGprTagVec = (
+    !isFront
+  ) generate {
     //Reg(UInt(cfg.numRenamedGprs bits))
     //init(0x0)
     val temp = Vec.fill(cfg.numRenamedGprs)(
@@ -5377,7 +5379,7 @@ case class SnowHousePipeStageScoreboardCheck(
         )
       )
     )
-    val myHistTempOooRaWHazardInfo = {
+    val myTempHistOooRaWHazardInfo = {
       val temp = Flow(cloneOf(upPayload(1).renamedGprIdxVec.last))
       temp.valid := (
         //(
@@ -6040,16 +6042,22 @@ case class SnowHousePipeStageScoreboardCheck(
               myOooRaWHazardCheckVec(myKdx)(jdx) := (
                 RegNext(
                   (
-                    rMyGprTagVec(idx).haveRaWHazard
-                    || (
-                      (
-                        upPayload(1).renamedGprIdxVec.last
-                        === idx
+                    //rMyGprTagVec(idx).haveRaWHazard
+                    //|| (
+                    //  (
+                    //    upPayload(1).renamedGprIdxVec.last
+                    //    === idx
+                    //  )
+                    //  && up.isFiring
+                    //  && upPayload(1).gprIsNonZeroVec.last.last
+                    //  && upPayload(1).splitOp.opIsNonFwd
+                    //)
+                    myTempHistOooRaWHazardInfo.sFindFirst(
+                      item => (
+                        item.fire
+                        && item.payload === idx
                       )
-                      && up.isFiring
-                      && upPayload(1).gprIsNonZeroVec.last.last
-                      && upPayload(1).splitOp.opIsNonFwd
-                    )
+                    )._1
                   ),
                   init=False
                 )
