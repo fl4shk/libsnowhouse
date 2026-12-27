@@ -13910,7 +13910,8 @@ case class SnowHousePipeStageExecute(
           // history length
           //3
           //2
-          4
+          //4
+          6 // extra history length for `rSavedRegFileWrPulseVec`
         )(
           cloneOf(forFmaxRegFileWrPulseArr(0))
         )
