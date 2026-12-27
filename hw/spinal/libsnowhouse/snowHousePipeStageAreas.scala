@@ -13968,7 +13968,10 @@ case class SnowHousePipeStageExecute(
       })
 
       switch (
-        cLink.up.isFiring
+        (
+          cLink.up.isFiring
+          && outp.instrCnt.changedInstr
+        )
         ## myFindFirst._1
       ) {
         is (
