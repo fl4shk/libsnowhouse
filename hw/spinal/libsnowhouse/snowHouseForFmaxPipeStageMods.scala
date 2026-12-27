@@ -1308,6 +1308,18 @@ case class SnowHouseForFmaxPipeStageScoreboardCheckIo(
     )
   )
   //--------
+  val myRegFileWrPulse = (
+    slave(Flow(
+      PipeSimpleDualPortMemDrivePayload(
+        dataType=Vec(
+          UInt(cfg.mainWidth bits),
+          UInt(log2Up(cfg.numRenamedGprs) bits),
+        ),
+        wordCount=cfg.regFileCfg.wordCountArr(0),
+      )
+    ))
+  )
+  //--------
 }
 
 case class SnowHouseForFmaxPipeStageScoreboardCheck(
@@ -1383,6 +1395,9 @@ case class SnowHouseForFmaxPipeStageScoreboardCheck(
     ),
     myScoreboardSavedGprTagVec=(
       io.myScoreboardSavedGprTagVec
+    ),
+    forFmaxRegFileWrPulseArr=Array(
+      io.myRegFileWrPulse
     ),
     //myScoreboardReorderBufInFlushEtc=(
     //  io.myScoreboardReorderBufInFlushEtc

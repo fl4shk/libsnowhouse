@@ -2657,7 +2657,23 @@ private[libsnowhouse] case class SnowHouseForFmax(
   //  psWb.io.commit.myRegFileWrPulsePayload
   //)
   if (cfg.optScoreboard) {
+    //psScoreboardCheckFront.io.myRegFileWrPulse <-< (
+    //  //psWb.io.commitEtc.myScoreboardFwdRegFileWrPulse
+    //  psWb.io.commitEtc.myRegFileWrPulse
+    //)
+    psScoreboardCheckFront.io.myRegFileWrPulse.valid := (
+      False
+    )
+    psScoreboardCheckFront.io.myRegFileWrPulse.payload := (
+      psScoreboardCheckFront.io.myRegFileWrPulse.payload.getZero
+    )
+
     psPreFwd.io.myRegFileWrPulse <-< (
+      //psWb.io.commitEtc.myScoreboardFwdRegFileWrPulse
+      psWb.io.commitEtc.myRegFileWrPulse
+    )
+
+    psScoreboardCheckBack.io.myRegFileWrPulse <-< (
       //psWb.io.commitEtc.myScoreboardFwdRegFileWrPulse
       psWb.io.commitEtc.myRegFileWrPulse
     )
