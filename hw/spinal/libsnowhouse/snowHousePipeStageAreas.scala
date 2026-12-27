@@ -13936,14 +13936,14 @@ case class SnowHousePipeStageExecute(
             )
             if (cfg.myHaveZeroReg) (
               temp
-              && (
-                if (cfg.myZeroRegIdx == 0) (
-                  LcvOrR(forFmaxRegFileWrPulseArr(0).addr)
-                ) else (
-                  forFmaxRegFileWrPulseArr(0).addr
-                  =/= cfg.myZeroRegIdx
-                )
-              )
+              //&& (
+              //  if (cfg.myZeroRegIdx == 0) (
+              //    LcvOrR(forFmaxRegFileWrPulseArr(0).addr)
+              //  ) else (
+              //    forFmaxRegFileWrPulseArr(0).addr
+              //    =/= cfg.myZeroRegIdx
+              //  )
+              //)
             ) else (
               temp
             )
@@ -13980,25 +13980,33 @@ case class SnowHousePipeStageExecute(
         //)
       })
 
-      switch (
-        cLink.up.isFiring
-        ## myFindFirst._1
+      when (
+        myFindFirst._1
       ) {
-        is (
-          M"1-"
-        ) {
-          rSavedRegFileWrPulseVec(jdx).valid := False
-        }
-        is (
-          M"01"
-        ) {
-          rSavedRegFileWrPulseVec(jdx) := (
-            myHistRegFileWrPulse(myFindFirst._2)
-          )
-        }
-        default {
-        }
+        rSavedRegFileWrPulseVec(jdx) := (
+          myHistRegFileWrPulse(myFindFirst._2)
+        )
       }
+
+      //switch (
+      //  cLink.up.isFiring
+      //  ## myFindFirst._1
+      //) {
+      //  is (
+      //    M"1-"
+      //  ) {
+      //    rSavedRegFileWrPulseVec(jdx).valid := False
+      //  }
+      //  is (
+      //    M"01"
+      //  ) {
+      //    rSavedRegFileWrPulseVec(jdx) := (
+      //      myHistRegFileWrPulse(myFindFirst._2)
+      //    )
+      //  }
+      //  default {
+      //  }
+      //}
 
       //when (
       //  //outp.instrCnt.myNonPsIdBubbleEtc
