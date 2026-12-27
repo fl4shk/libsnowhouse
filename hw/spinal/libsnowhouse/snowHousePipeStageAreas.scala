@@ -14163,13 +14163,13 @@ case class SnowHousePipeStageExecute(
             === outp.renamedGprIdxVec(jdx)
           )
         )
-        ## (
-          myHistRegFileWrPulse(2).fire
-          && (
-            myHistRegFileWrPulse(2).addr
-            === outp.renamedGprIdxVec(jdx)
-          )
-        )
+        //## (
+        //  myHistRegFileWrPulse(2).fire
+        //  && (
+        //    myHistRegFileWrPulse(2).addr
+        //    === outp.renamedGprIdxVec(jdx)
+        //  )
+        //)
         //## (
         //  myHistRegFileWrPulse(3).fire
         //  && (
@@ -14177,13 +14177,13 @@ case class SnowHousePipeStageExecute(
         //    === outp.renamedGprIdxVec(jdx)
         //  )
         //)
-        //## (
-        //  rSavedRegFileWrPulseVec(jdx).fire
-        //  && (
-        //    rSavedRegFileWrPulseVec(jdx).addr
-        //    === outp.renamedGprIdxVec(jdx)
-        //  )
-        //)
+        ## (
+          rSavedRegFileWrPulseVec(jdx).fire
+          && (
+            rSavedRegFileWrPulseVec(jdx).addr
+            === outp.renamedGprIdxVec(jdx)
+          )
+        )
         ## outp.forFmaxFwdIdx(jdx)
       ) {
         for (idx <- 0 until cfg.optForFmaxPsExFwdSize) {
@@ -14219,21 +14219,21 @@ case class SnowHousePipeStageExecute(
                 myHistRegFileWrPulse(1).data(0)
               )
             }
-            is (
-              MaskedLiteral(
-                "001"
-                //"001-"
-                //"001--"
-                + ToBinaryStrZeroPadded(
-                  x=0,
-                  width=width
-                )
-              )
-            ) {
-              outp.myExt(0).rdMemWord(jdx) := (
-                myHistRegFileWrPulse(2).data(0)
-              )
-            }
+            //is (
+            //  MaskedLiteral(
+            //    "001"
+            //    //"001-"
+            //    //"001--"
+            //    + ToBinaryStrZeroPadded(
+            //      x=0,
+            //      width=width
+            //    )
+            //  )
+            //) {
+            //  outp.myExt(0).rdMemWord(jdx) := (
+            //    myHistRegFileWrPulse(2).data(0)
+            //  )
+            //}
             //is (
             //  MaskedLiteral(
             //    //"001"
@@ -14249,21 +14249,21 @@ case class SnowHousePipeStageExecute(
             //    myHistRegFileWrPulse(3).data(0)
             //  )
             //}
-            //is (
-            //  MaskedLiteral(
-            //    //"001"
-            //    //"0001"
-            //    "00001"
-            //    + ToBinaryStrZeroPadded(
-            //      x=0,
-            //      width=width
-            //    )
-            //  )
-            //) {
-            //  outp.myExt(0).rdMemWord(jdx) := (
-            //    rSavedRegFileWrPulseVec(jdx).data(0)
-            //  )
-            //}
+            is (
+              MaskedLiteral(
+                "001"
+                //"0001"
+                //"00001"
+                + ToBinaryStrZeroPadded(
+                  x=0,
+                  width=width
+                )
+              )
+            ) {
+              outp.myExt(0).rdMemWord(jdx) := (
+                rSavedRegFileWrPulseVec(jdx).data(0)
+              )
+            }
             is (
               MaskedLiteral(
                 "000"
