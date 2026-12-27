@@ -13910,7 +13910,9 @@ case class SnowHousePipeStageExecute(
           // history length
           //3
           //2
-          4
+          //4
+          //8
+          7
         )(
           cloneOf(forFmaxRegFileWrPulseArr(0))
         )
@@ -14119,15 +14121,15 @@ case class SnowHousePipeStageExecute(
             === outp.renamedGprIdxVec(jdx)
           )
         )
-        ## (
-          myHistRegFileWrPulse(2).fire
-          && (
-            myHistRegFileWrPulse(2).addr
-            //myHistRegFileWrPulse(2).data(1)
-            //=== outp.gprIdxVec(jdx)
-            === outp.renamedGprIdxVec(jdx)
-          )
-        )
+        //## (
+        //  myHistRegFileWrPulse(2).fire
+        //  && (
+        //    myHistRegFileWrPulse(2).addr
+        //    //myHistRegFileWrPulse(2).data(1)
+        //    //=== outp.gprIdxVec(jdx)
+        //    === outp.renamedGprIdxVec(jdx)
+        //  )
+        //)
         ## (
           rSavedRegFileWrPulseVec(jdx).fire
           && (
@@ -14143,7 +14145,8 @@ case class SnowHousePipeStageExecute(
             is (
               MaskedLiteral(
                 //"1--"
-                "1---"
+                //"1---"
+                "1--"
                 + ToBinaryStrZeroPadded(
                   x=0,
                   width=width
@@ -14159,7 +14162,8 @@ case class SnowHousePipeStageExecute(
             is (
               MaskedLiteral(
                 //"01-"
-                "01--"
+                //"01--"
+                "01-"
                 + ToBinaryStrZeroPadded(
                   x=0,
                   width=width
@@ -14178,31 +14182,32 @@ case class SnowHousePipeStageExecute(
                 //)
               )
             }
+            //is (
+            //  MaskedLiteral(
+            //    //"001"
+            //    "001-"
+            //    + ToBinaryStrZeroPadded(
+            //      x=0,
+            //      width=width
+            //    )
+            //  )
+            //) {
+            //  outp.myExt(0).rdMemWord(jdx) := (
+            //    myHistRegFileWrPulse(2).data(0)
+            //    //RegNextWhen(
+            //    //  forFmaxRegFileWrPulseArr(0).data,
+            //    //  cond=(
+            //    //    forFmaxRegFileWrPulseArr(0).fire
+            //    //  ),
+            //    //  init=forFmaxRegFileWrPulseArr(0).data.getZero
+            //    //)
+            //  )
+            //}
             is (
               MaskedLiteral(
                 //"001"
-                "001-"
-                + ToBinaryStrZeroPadded(
-                  x=0,
-                  width=width
-                )
-              )
-            ) {
-              outp.myExt(0).rdMemWord(jdx) := (
-                myHistRegFileWrPulse(2).data(0)
-                //RegNextWhen(
-                //  forFmaxRegFileWrPulseArr(0).data,
-                //  cond=(
-                //    forFmaxRegFileWrPulseArr(0).fire
-                //  ),
-                //  init=forFmaxRegFileWrPulseArr(0).data.getZero
-                //)
-              )
-            }
-            is (
-              MaskedLiteral(
-                //"001"
-                "0001"
+                //"0001"
+                "001"
                 + ToBinaryStrZeroPadded(
                   x=0,
                   width=width
@@ -14224,7 +14229,8 @@ case class SnowHousePipeStageExecute(
             is (
               MaskedLiteral(
                 //"000"
-                "0000"
+                //"0000"
+                "000"
                 + ToBinaryStrZeroPadded(
                   x=0,
                   width=width
@@ -14239,7 +14245,8 @@ case class SnowHousePipeStageExecute(
             is (
               MaskedLiteral(
                 //"---"
-                "----"
+                //"----"
+                "---"
                 + ToBinaryStrZeroPadded(
                   x=idx,
                   width=width
