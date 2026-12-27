@@ -13910,9 +13910,7 @@ case class SnowHousePipeStageExecute(
           // history length
           //3
           //2
-          //4
-          //8
-          7
+          4
         )(
           cloneOf(forFmaxRegFileWrPulseArr(0))
         )
@@ -13932,14 +13930,29 @@ case class SnowHousePipeStageExecute(
       myHistRegFileWrPulseVec(jdx) := (
         History(
           that=forFmaxRegFileWrPulseArr(0),
-          when=(
-            forFmaxRegFileWrPulseArr(0).fire
+          when={
+            val temp = (
+              forFmaxRegFileWrPulseArr(0).fire
+            )
+            if (cfg.myHaveZeroReg) (
+              temp
+              && (
+                if (cfg.myZeroRegIdx == 0) (
+                  LcvOrR(forFmaxRegFileWrPulseArr(0).addr)
+                ) else (
+                  forFmaxRegFileWrPulseArr(0).addr
+                  =/= cfg.myZeroRegIdx
+                )
+              )
+            ) else (
+              temp
+            )
             //&& outp.instrCnt.changedInstr
             //&& (
             //  forFmaxRegFileWrPulseArr(0).addr
             //  === outp.renamedGprIdxVec(jdx)
             //)
-          ),
+          },
           length=myHistRegFileWrPulseVec(jdx).size,
           init=forFmaxRegFileWrPulseArr(0).getZero
         )
@@ -13968,10 +13981,7 @@ case class SnowHousePipeStageExecute(
       })
 
       switch (
-        (
-          cLink.up.isFiring
-          && outp.instrCnt.changedInstr
-        )
+        cLink.up.isFiring
         ## myFindFirst._1
       ) {
         is (
@@ -14124,15 +14134,15 @@ case class SnowHousePipeStageExecute(
             === outp.renamedGprIdxVec(jdx)
           )
         )
-        //## (
-        //  myHistRegFileWrPulse(2).fire
-        //  && (
-        //    myHistRegFileWrPulse(2).addr
-        //    //myHistRegFileWrPulse(2).data(1)
-        //    //=== outp.gprIdxVec(jdx)
-        //    === outp.renamedGprIdxVec(jdx)
-        //  )
-        //)
+        ## (
+          myHistRegFileWrPulse(2).fire
+          && (
+            myHistRegFileWrPulse(2).addr
+            //myHistRegFileWrPulse(2).data(1)
+            //=== outp.gprIdxVec(jdx)
+            === outp.renamedGprIdxVec(jdx)
+          )
+        )
         ## (
           rSavedRegFileWrPulseVec(jdx).fire
           && (
@@ -14148,8 +14158,7 @@ case class SnowHousePipeStageExecute(
             is (
               MaskedLiteral(
                 //"1--"
-                //"1---"
-                "1--"
+                "1---"
                 + ToBinaryStrZeroPadded(
                   x=0,
                   width=width
@@ -14165,8 +14174,7 @@ case class SnowHousePipeStageExecute(
             is (
               MaskedLiteral(
                 //"01-"
-                //"01--"
-                "01-"
+                "01--"
                 + ToBinaryStrZeroPadded(
                   x=0,
                   width=width
@@ -14185,32 +14193,31 @@ case class SnowHousePipeStageExecute(
                 //)
               )
             }
-            //is (
-            //  MaskedLiteral(
-            //    //"001"
-            //    "001-"
-            //    + ToBinaryStrZeroPadded(
-            //      x=0,
-            //      width=width
-            //    )
-            //  )
-            //) {
-            //  outp.myExt(0).rdMemWord(jdx) := (
-            //    myHistRegFileWrPulse(2).data(0)
-            //    //RegNextWhen(
-            //    //  forFmaxRegFileWrPulseArr(0).data,
-            //    //  cond=(
-            //    //    forFmaxRegFileWrPulseArr(0).fire
-            //    //  ),
-            //    //  init=forFmaxRegFileWrPulseArr(0).data.getZero
-            //    //)
-            //  )
-            //}
             is (
               MaskedLiteral(
                 //"001"
-                //"0001"
-                "001"
+                "001-"
+                + ToBinaryStrZeroPadded(
+                  x=0,
+                  width=width
+                )
+              )
+            ) {
+              outp.myExt(0).rdMemWord(jdx) := (
+                myHistRegFileWrPulse(2).data(0)
+                //RegNextWhen(
+                //  forFmaxRegFileWrPulseArr(0).data,
+                //  cond=(
+                //    forFmaxRegFileWrPulseArr(0).fire
+                //  ),
+                //  init=forFmaxRegFileWrPulseArr(0).data.getZero
+                //)
+              )
+            }
+            is (
+              MaskedLiteral(
+                //"001"
+                "0001"
                 + ToBinaryStrZeroPadded(
                   x=0,
                   width=width
@@ -14232,8 +14239,7 @@ case class SnowHousePipeStageExecute(
             is (
               MaskedLiteral(
                 //"000"
-                //"0000"
-                "000"
+                "0000"
                 + ToBinaryStrZeroPadded(
                   x=0,
                   width=width
@@ -14248,8 +14254,7 @@ case class SnowHousePipeStageExecute(
             is (
               MaskedLiteral(
                 //"---"
-                //"----"
-                "---"
+                "----"
                 + ToBinaryStrZeroPadded(
                   x=idx,
                   width=width
