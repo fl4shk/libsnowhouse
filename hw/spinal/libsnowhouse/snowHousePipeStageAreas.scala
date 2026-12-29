@@ -7293,21 +7293,82 @@ case class SnowHousePipeStageScoreboardCheck(
 // 7 01111111
   //--------
 
-  if (!isFront) {
-    for (jdx <- 0 until cfg.regFileCfg.modRdPortCnt) {
-      when (
-        forFmaxRegFileWrPulseArr(0).fire
-        && (
-          upPayload(1).renamedGprIdxVec(jdx)
-          === forFmaxRegFileWrPulseArr(0).addr
-        )
-      ) {
-        upPayload(1).myExt(0).rdMemWord(jdx) := (
-          forFmaxRegFileWrPulseArr(0).data(0)
-        )
+  val myBackFwdArea = (
+    !isFront
+  ) generate new Area {
+    val myTempHistSize = (
+      3
+    )
+    val myHistRegFileWrPulseVec = Vec.fill(
+      cfg.regFileCfg.modRdPortCnt
+    )(
+      History(
+        that={
+          forFmaxRegFileWrPulseArr(0)
+        },
+        when=(
+          forFmaxRegFileWrPulseArr(0).fire
+          //&& outp.instrCnt.changedInstr
+          //&& (
+          //  forFmaxRegFileWrPulseArr(0).addr
+          //  === outp.renamedGprIdxVec(jdx)
+          //)
+        ),
+        length=(
+          //myHistRegFileWrPulseVec(jdx).size
+          myTempHistSize
+        ),
+        init=forFmaxRegFileWrPulseArr(0).getZero
+      )
+    )
+    val myFindFirstMap = myHistRegFileWrPulseVec.zipWithIndex.map{
+      case (outerItem, jdx) => {
+        outerItem.sFindFirst(item => (
+          item.fire
+          && (
+            upPayload(1).renamedGprIdxVec(jdx)
+            === item.addr
+          )
+        ))
       }
     }
+    for (jdx <- 0 until cfg.regFileCfg.modRdPortCnt) {
+      when (myFindFirstMap(jdx)._1) {
+        upPayload(1).myExt(0).rdMemWord(jdx) := (
+          myHistRegFileWrPulseVec(jdx)(
+            myFindFirstMap(jdx)._2
+          ).data(0)
+        )
+      }
+      //myHistRegFileWrPulseVec
+      //when (
+      //  forFmaxRegFileWrPulseArr(0).fire
+      //  && (
+      //    upPayload(1).renamedGprIdxVec(jdx)
+      //    === forFmaxRegFileWrPulseArr(0).addr
+      //  )
+      //) {
+      //  upPayload(1).myExt(0).rdMemWord(jdx) := (
+      //    forFmaxRegFileWrPulseArr(0).data(0)
+      //  )
+      //}
+    }
   }
+  //if (!isFront) {
+  //  for (jdx <- 0 until cfg.regFileCfg.modRdPortCnt) {
+  //    when (
+  //      forFmaxRegFileWrPulseArr(0).fire
+  //      && (
+  //        upPayload(1).renamedGprIdxVec(jdx)
+  //        === forFmaxRegFileWrPulseArr(0).addr
+  //      )
+  //    ) {
+  //      upPayload(1).myExt(0).rdMemWord(jdx) := (
+  //        forFmaxRegFileWrPulseArr(0).data(0)
+  //      )
+  //    }
+  //  }
+  //}
 }
 
 //object Bitscan {
