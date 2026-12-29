@@ -4507,7 +4507,7 @@ case class SnowHouseForFmaxPipeStageWriteBack(
     myNonFwdWbFifo.io.pop.fire
   ) {
     rSeenMyD2hBusFire := False
-    rSeenMultiCycleD2hBusFire := False
+    //rSeenMultiCycleD2hBusFire := False
   }
 
   val stickyMemMmw = (
@@ -5252,6 +5252,12 @@ case class SnowHouseForFmaxPipeStageWriteBack(
       val myTempNonFwdStm = cloneOf(myNonFwdCommitFrontStm)
       //myTempNonFwdStm <-< myNonFwdCommitFrontStm
       myTempNonFwdStm << myNonFwdCommitFrontStm
+
+      when (
+        myTempNonFwdStm.fire
+      ) {
+        rSeenMultiCycleD2hBusFire := False
+      }
 
       val myTempFwdStm = cloneOf(myFwdCommitFrontStm)
       //myTempFwdStm <-< myFwdCommitFrontStm
