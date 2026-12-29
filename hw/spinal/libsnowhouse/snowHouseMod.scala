@@ -2494,6 +2494,9 @@ private[libsnowhouse] case class SnowHouseForFmax(
         optWrHistLength=(
           1
         ),
+        optWrFwd=(
+          true
+        ),
         initBigInt=Some({
           val myArr = new ArrayBuffer[BigInt]()
           myArr ++= Array.fill(
