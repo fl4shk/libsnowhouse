@@ -4455,12 +4455,14 @@ case class SnowHouseForFmaxPipeStageWriteBack(
   val rSeenMultiCycleD2hBusFire = (
     cfg.havePsWbMultiCycleStall
   ) generate (
-    Reg(Bool(), init=False)
+    Vec.fill(2)(
+      Reg(Bool(), init=False)
+    )
   )
   when (
     Vec(io.multiCycleD2hBusVec.map(_.fire)).orR
   ) {
-    rSeenMultiCycleD2hBusFire := True
+    rSeenMultiCycleD2hBusFire.foreach(_ := True)
   }
 
   //val myNonFwdShouldIgnoreInstr = (
@@ -4492,7 +4494,7 @@ case class SnowHouseForFmaxPipeStageWriteBack(
           // for fmax reasons?
           Vec(io.multiCycleD2hBusVec.map(_.fire)).orR 
         )
-        || rSeenMultiCycleD2hBusFire
+        || rSeenMultiCycleD2hBusFire.head
       ) else (
         myD2hBus.fire
         || rSeenMyD2hBusFire
@@ -4507,7 +4509,7 @@ case class SnowHouseForFmaxPipeStageWriteBack(
     myNonFwdWbFifo.io.pop.fire
   ) {
     rSeenMyD2hBusFire := False
-    //rSeenMultiCycleD2hBusFire := False
+    rSeenMultiCycleD2hBusFire.head := False
   }
 
   val stickyMemMmw = (
@@ -4950,7 +4952,7 @@ case class SnowHouseForFmaxPipeStageWriteBack(
             def multiCycleD2hBus = io.multiCycleD2hBusVec(groupIdx)
             multiCycleD2hBus.ready := (
               //True
-              !rSeenMultiCycleD2hBusFire
+              !rSeenMultiCycleD2hBusFire.last
             )
             stickyMultiCycleMmw := (
               multiCycleD2hBus.dstVec.head
@@ -4958,7 +4960,7 @@ case class SnowHouseForFmaxPipeStageWriteBack(
             stickyMultiCycleMmwValid := (
               (
                 multiCycleD2hBus.valid
-                || rSeenMultiCycleD2hBusFire
+                || rSeenMultiCycleD2hBusFire.last
               )
               && !myNonFwdWbPayload(1).gprIsZeroVec.last.last
               && (
@@ -5256,7 +5258,7 @@ case class SnowHouseForFmaxPipeStageWriteBack(
       when (
         myTempNonFwdStm.fire
       ) {
-        rSeenMultiCycleD2hBusFire := False
+        rSeenMultiCycleD2hBusFire.last := False
       }
 
       val myTempFwdStm = cloneOf(myFwdCommitFrontStm)
