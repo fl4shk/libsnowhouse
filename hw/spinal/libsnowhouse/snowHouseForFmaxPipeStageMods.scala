@@ -4950,7 +4950,7 @@ case class SnowHouseForFmaxPipeStageWriteBack(
             def multiCycleD2hBus = io.multiCycleD2hBusVec(groupIdx)
             multiCycleD2hBus.ready := (
               //True
-              !rSeenMyD2hBusFire
+              !rSeenMultiCycleD2hBusFire
             )
             stickyMultiCycleMmw := (
               multiCycleD2hBus.dstVec.head
@@ -4958,7 +4958,7 @@ case class SnowHouseForFmaxPipeStageWriteBack(
             stickyMultiCycleMmwValid := (
               (
                 multiCycleD2hBus.valid
-                || rSeenMyD2hBusFire
+                || rSeenMultiCycleD2hBusFire
               )
               && !myNonFwdWbPayload(1).gprIsZeroVec.last.last
               && (
