@@ -895,7 +895,16 @@ case class SnowHouseConfig(
   val optForIpc = (
     optForFmaxCfg match {
       case Some(myForFmaxCfg) => {
-        myForFmaxCfg.optForIpc
+        val temp = myForFmaxCfg.optForIpc
+        if (temp) {
+          require(
+            useLcvInstrBus
+          )
+          require(
+            useLcvDataBus
+          )
+        }
+        temp
       }
       case None => {
         false
