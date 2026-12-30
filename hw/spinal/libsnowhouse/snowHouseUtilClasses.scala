@@ -747,7 +747,7 @@ case class SnowHouseForFmaxConfig(
   optRegRename: Boolean=(
     true
     //false
-  )
+  ),
   //optMaxNumScoreboardInstrs: Option[Int]=Some(
   //  //2
   //  //1
@@ -757,7 +757,29 @@ case class SnowHouseForFmaxConfig(
   //  true
   //  //false
   //)
+  optForIpc: Boolean=(
+    true,
+  ),
+  optMaxNumWrGprs: Int=(
+    1
+  ),
 ) {
+  if (!optForIpc) {
+    require(
+      optMaxNumWrGprs == 1
+    )
+  } else { // if (optForIpc)
+    require(
+      optMaxNumWrGprs >= 1
+    )
+    require(
+      optMaxNumWrGprs == 1,
+      s"Not yet implemented"
+    )
+    //require(
+    //  optMaxNumWrGprs <= 2
+    //)
+  }
   //require(
   //  numPostExPreWbPipeStages >= 1,
   //  s"numPostExPreWbPipeStages:${numPostExPreWbPipeStages} "
@@ -870,6 +892,26 @@ case class SnowHouseConfig(
   optFormal: Boolean=false,
 ) {
   val optForFmax = (optForFmaxCfg != None)
+  val optForIpc = (
+    optForFmaxCfg match {
+      case Some(myForFmaxCfg) => {
+        myForFmaxCfg.optForIpc
+      }
+      case None => {
+        false
+      }
+    }
+  )
+  val optMaxNumWrGprs = (
+    optForFmaxCfg match {
+      case Some(myForFmaxCfg) => {
+        myForFmaxCfg.optMaxNumWrGprs
+      }
+      case None => {
+        1
+      }
+    }
+  )
 
   val optRegRename = (
     optForFmax
@@ -1254,7 +1296,9 @@ case class SnowHouseConfig(
   )
   // TODO: support more than 3 general purpose registers per instruction
   // (probably going up to 4 or 5 or something at max?)
-  val maxNumGprsPerInstr = regFileModRdPortCnt + 1
+  val maxNumGprsPerInstr = (
+    regFileModRdPortCnt + optMaxNumWrGprs //1
+  )
   assert(
     //4 >= (1 << instrCntWidth),
     instrCntWidth >= 3,
