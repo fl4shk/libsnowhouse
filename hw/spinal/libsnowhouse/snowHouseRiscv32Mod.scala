@@ -1884,7 +1884,7 @@ object SnowHouseRiscv32PipeStageInstrDecode {
     import Rv32JType.Op._
     import Rv32UType.Op._
 
-    def upPayload = psId.upPayload
+    def outp = psId.outp
     //def myTempBtbElem = psId.myTempBtbElem
     //myTempBtbElem := (
     //  myTempBtbElem.getZero
@@ -1916,10 +1916,10 @@ object SnowHouseRiscv32PipeStageInstrDecode {
     //  !cfg.optScoreboard
     //) generate (new Area {
     //  val tempHaveHazardAddrCheckVec = (
-    //    Vec.fill(upPayload.myDoHaveHazardAddrCheckVec.size)(
+    //    Vec.fill(outp.myDoHaveHazardAddrCheckVec.size)(
     //      Vec.fill(
-    //        // old "scoreboard" code: //upPayload.gprIdxVec.size + 2
-    //        upPayload.gprIdxVec.size - 1
+    //        // old "scoreboard" code: //outp.gprIdxVec.size + 2
+    //        outp.gprIdxVec.size - 1
     //      )(
     //        Bool()
     //      )
@@ -1928,7 +1928,7 @@ object SnowHouseRiscv32PipeStageInstrDecode {
     //  val myHistLastGprIdx = (
     //    History(
     //      that=(
-    //        upPayload.gprIdxVec
+    //        outp.gprIdxVec
     //      ),
     //      length=(
     //        tempHaveHazardAddrCheckVec.size + 1
@@ -1940,16 +1940,16 @@ object SnowHouseRiscv32PipeStageInstrDecode {
     //      ),
     //      init=(
     //        //encInstr.last.raIdx.getZero
-    //        upPayload.gprIdxVec.getZero
+    //        outp.gprIdxVec.getZero
     //      )
     //    )
     //  )
     //  for (
     //    // old "scoreboard" code:
-    //    //idx <- 0 until upPayload.gprIdxVec.size + 2
-    //    idx <- 0 until upPayload.gprIdxVec.size - 1
+    //    //idx <- 0 until outp.gprIdxVec.size + 2
+    //    idx <- 0 until outp.gprIdxVec.size - 1
     //  ) {
-    //    //if (idx < upPayload.gprIdxVec.size - 1) {
+    //    //if (idx < outp.gprIdxVec.size - 1) {
     //      val tempRegIdx: UInt = (
     //        if (idx == 0) {
     //          //encInstrR.head.rd
@@ -1965,7 +1965,7 @@ object SnowHouseRiscv32PipeStageInstrDecode {
     //        else {
     //          assert(
     //            false,
-    //            s"${idx} ${upPayload.gprIdxVec.size - 1}"
+    //            s"${idx} ${outp.gprIdxVec.size - 1}"
     //          )
     //          encInstrR.head.rd
     //        }
@@ -1981,7 +1981,7 @@ object SnowHouseRiscv32PipeStageInstrDecode {
     //          //)
     //        )
     //      }
-    //    //} else { // if (idx >= upPayload.gprIdxVec.size - 1)
+    //    //} else { // if (idx >= outp.gprIdxVec.size - 1)
     //    //  val tempRegIdx = encInstrR.head.rd
     //    //  for (jdx <- 0 until tempHaveHazardAddrCheckVec.size) {
     //    //    tempHaveHazardAddrCheckVec(jdx)(idx) := (
@@ -1996,13 +1996,13 @@ object SnowHouseRiscv32PipeStageInstrDecode {
     //  for (
     //    jdx <- 0 until tempHaveHazardAddrCheckVec.size
     //  ) {
-    //    upPayload.myDoHaveHazardAddrCheckVec(jdx) := (
+    //    outp.myDoHaveHazardAddrCheckVec(jdx) := (
     //      tempHaveHazardAddrCheckVec(jdx).reduceLeft(_ || _)
     //    )
     //  }
     //})
 
-    //when (upPayload.bubble) {
+    //when (outp.bubble) {
     //  //encInstr.last := encInstr.last.getZero
 
     //  //for (idx <- 0 until myEncInstrSize) {
@@ -2017,49 +2017,49 @@ object SnowHouseRiscv32PipeStageInstrDecode {
 
     //for (idx <- 0 until cfg.maxNumGprsPerInstr) {
     //  for (jdx <- 0 until cfg.regFileCfg.modMemWordValidSize) {
-    //    upPayload.myId.gprIsZeroVec(idx)(jdx) := (
-    //      upPayload.gprIdxVec(idx) === 0x0
-    //      || upPayload.instrCnt.myPsIdBubble.last
+    //    outp.myId.gprIsZeroVec(idx)(jdx) := (
+    //      outp.gprIdxVec(idx) === 0x0
+    //      || outp.instrCnt.myPsIdBubble.last
     //    )
     //  }
     //  for (jdx <- 0 until cfg.regFileCfg.modMemWordValidSize + 1) {
-    //    upPayload.gprIsNonZeroVec(idx)(jdx) := (
-    //      upPayload.gprIdxVec(idx) =/= 0x0
-    //      && !upPayload.instrCnt.myPsIdBubble.last
+    //    outp.gprIsNonZeroVec(idx)(jdx) := (
+    //      outp.gprIdxVec(idx) =/= 0x0
+    //      && !outp.instrCnt.myPsIdBubble.last
     //    )
     //  }
     //}
     for (idx <- 0 until cfg.regFileCfg.modRdPortCnt) {
-      upPayload.myId.rdGprIsZeroVec(idx) := (
-        upPayload.myId.rdGprIdxVec(idx) === 0x0
+      outp.myId.rdGprIsZeroVec(idx) := (
+        outp.myId.rdGprIdxVec(idx) === 0x0
       )
     }
     for (idx <- 0 until cfg.optMaxNumWrGprs) {
-      upPayload.myId.wrGprIsZeroVec(idx) := (
-        upPayload.myId.rdGprIdxVec(idx) === 0x0
+      outp.myId.wrGprIsZeroVec(idx) := (
+        outp.myId.rdGprIdxVec(idx) === 0x0
       )
     }
 
-    upPayload.myId.rdGprIdxVec(0) := encInstrR.last.rs1.resized
-    upPayload.myId.rdGprIdxVec(1) := encInstrR.last.rs2.resized
-    //upPayload.gprIdxVec(2) := encInstrR.last.rd.resized
-    upPayload.myId.wrGprIdxVec(0) := encInstrR.last.rd.resized
+    outp.myId.rdGprIdxVec(0) := encInstrR.last.rs1.resized
+    outp.myId.rdGprIdxVec(1) := encInstrR.last.rs2.resized
+    //outp.gprIdxVec(2) := encInstrR.last.rd.resized
+    outp.myId.wrGprIdxVec(0) := encInstrR.last.rd.resized
 
-    upPayload.myId.op.valid := False
-    upPayload.myId.op.payload := upPayload.myId.op.payload.getZero
+    outp.myId.op.valid := False
+    outp.myId.op.payload := outp.myId.op.payload.getZero
 
-    //upPayload.splitOp.setToDefault()
-    //if (upPayload.splitOp.scoreboardOpCanBeOooIssued != null) {
-    //  upPayload.splitOp.scoreboardOpCanBeOooIssued.head := True
+    //outp.splitOp.setToDefault()
+    //if (outp.splitOp.scoreboardOpCanBeOooIssued != null) {
+    //  outp.splitOp.scoreboardOpCanBeOooIssued.head := True
     //}
-    //upPayload.splitOp.opIsDualWidth := False
-    //upPayload.aluOp := (
+    //outp.splitOp.opIsDualWidth := False
+    //outp.aluOp := (
     //  LcvAluDel1InpOpEnum.ZERO
     //  //LcvAluDel1InpOpEnum.OP_GET_INP_A
     //)
-    //upPayload.aluOp.allowOverride
+    //outp.aluOp.allowOverride
 
-    //val mySplitOp = upPayload.splitOp
+    //val mySplitOp = outp.splitOp
 
     //psId.myTempOpIsMemAccessLoad := (
     //  encInstrI.head.opcode === LwRdRs1Imm.op
@@ -2071,7 +2071,7 @@ object SnowHouseRiscv32PipeStageInstrDecode {
     //psId.myTempOpMayNeedHazardCheck := (
     //  encInstrI.head.opcode === LwRdRs1Imm.op
     //  //|| encInstrS.head.opcode === SwRs2Rs1Imm.op
-    //  ////|| upPayload.splitOp.opIsMultiCycle
+    //  ////|| outp.splitOp.opIsMultiCycle
     //  //|| encInstrU.head.opcode === AuipcRdImm31Downto12.op
     //  //// this is also updated later...
     //)
@@ -2090,13 +2090,13 @@ object SnowHouseRiscv32PipeStageInstrDecode {
       if (
         encInstr == encInstrR.last
       ) {
-        upPayload.myId.imm.foreach(item => {
+        outp.myId.imm.foreach(item => {
           item := 0x0 //encInstrR.last.myTempImm()
         })
       } else if (
         encInstr == encInstrI.last
       ) {
-        upPayload.myId.imm.foreach(item => {
+        outp.myId.imm.foreach(item => {
           item := (
             if (!haveShiftImm5) (
               encInstrI.last.myTempImm().asUInt
@@ -2109,25 +2109,25 @@ object SnowHouseRiscv32PipeStageInstrDecode {
         encInstr == encInstrS.last
       ) {
         //psId.myTempOpIsMemAccessStore := True
-        upPayload.myId.imm.foreach(item => {
+        outp.myId.imm.foreach(item => {
           item := encInstrS.last.myTempImm().asUInt
         })
       } else if (
         encInstr == encInstrB.last
       ) {
-        upPayload.myId.imm.foreach(item => {
+        outp.myId.imm.foreach(item => {
           item := encInstrB.last.myTempImm().asUInt
         })
       } else if (
         encInstr == encInstrJ.last
       ) {
-        upPayload.myId.imm.foreach(item => {
+        outp.myId.imm.foreach(item => {
           item := encInstrJ.last.myTempImm().asUInt
         })
       } else if (
         encInstr == encInstrU.last
       ) {
-        upPayload.myId.imm.foreach(item => {
+        outp.myId.imm.foreach(item => {
           item := encInstrU.last.myTempImm().asUInt
         })
       } else {
@@ -2147,14 +2147,14 @@ object SnowHouseRiscv32PipeStageInstrDecode {
         <- cfg.opInfoMap.view.zipWithIndex
       ) {
         if (someOp == tuple) {
-          upPayload.myId.op.valid := True
-          upPayload.myId.op.payload := (
+          outp.myId.op.valid := True
+          outp.myId.op.payload := (
             opInfoIdx
             //1 << opInfoIdx
           )
           found = true
           //println(
-          //  s"upPayload.myId.op: "
+          //  s"outp.myId.op: "
           //  + s"${tuple._3} // ${opInfoIdx}"
           //)
         }
@@ -2267,7 +2267,7 @@ object SnowHouseRiscv32PipeStageInstrDecode {
       }
       is (AddiRdRs1Imm.op) {
         setImm(encInstr=encInstrI.last)
-        upPayload.myId.rdGprIdxVec(1) := 0x0
+        outp.myId.rdGprIdxVec(1) := 0x0
 
         switch (encInstrI.last.funct3) {
           is (AddiRdRs1Imm.f3) {
@@ -2310,7 +2310,7 @@ object SnowHouseRiscv32PipeStageInstrDecode {
       }
       is (LbRdRs1Imm.op) {
         setImm(encInstr=encInstrI.last)
-        upPayload.myId.rdGprIdxVec(1) := 0x0
+        outp.myId.rdGprIdxVec(1) := 0x0
 
         switch (encInstrI.last.funct3) {
           is (LbRdRs1Imm.f3) {
@@ -2329,13 +2329,13 @@ object SnowHouseRiscv32PipeStageInstrDecode {
             setOp(LhuRdRs1Imm, encInstrI.last)
           }
         }
-        upPayload.myId.wrGprIdxVec.head := encInstrR.last.rd.resized
-        upPayload.myId.rdGprIdxVec(0) := encInstrR.last.rs1.resized
-        upPayload.myId.rdGprIdxVec(1) := 0x0
+        outp.myId.wrGprIdxVec.head := encInstrR.last.rd.resized
+        outp.myId.rdGprIdxVec(0) := encInstrR.last.rs1.resized
+        outp.myId.rdGprIdxVec(1) := 0x0
       }
       is (JalrRdRs1Imm.op) {
         setImm(encInstr=encInstrI.last)
-        upPayload.myId.rdGprIdxVec(1) := 0x0
+        outp.myId.rdGprIdxVec(1) := 0x0
         setOp(JalrRdRs1Imm, encInstrI.last)
       }
       is (SbRs2Rs1Imm.op) {
@@ -2351,14 +2351,14 @@ object SnowHouseRiscv32PipeStageInstrDecode {
             setOp(SwRs2Rs1Imm, encInstrS.last)
           }
         }
-        //upPayload.gprIdxVec.last := 0x0
+        //outp.gprIdxVec.last := 0x0
         //if (cfg.optScoreboard) {
-        //  upPayload.gprIdxVec.last := encInstrR.last.rs2
+        //  outp.gprIdxVec.last := encInstrR.last.rs2
         //} else {
-          upPayload.myId.wrGprIdxVec.head := 0x0
+          outp.myId.wrGprIdxVec.head := 0x0
         //}
-        upPayload.myId.rdGprIdxVec(0) := encInstrR.last.rs1.resized
-        upPayload.myId.rdGprIdxVec(1) := encInstrR.last.rs2.resized
+        outp.myId.rdGprIdxVec(0) := encInstrR.last.rs1.resized
+        outp.myId.rdGprIdxVec(1) := encInstrR.last.rs2.resized
       }
       is (BeqRs1Rs2Imm.op) {
         setImm(encInstr=encInstrB.last)
@@ -2382,25 +2382,25 @@ object SnowHouseRiscv32PipeStageInstrDecode {
             setOp(BgeuRs1Rs2Imm, encInstrB.last)
           }
         }
-        upPayload.myId.wrGprIdxVec.head := 0x0
+        outp.myId.wrGprIdxVec.head := 0x0
       }
       is (JalRdImm.op) {
         setImm(encInstr=encInstrJ.last)
         setOp(JalRdImm, encInstrJ.last)
-        upPayload.myId.rdGprIdxVec(0) := 0x0
-        upPayload.myId.rdGprIdxVec(1) := 0x0
+        outp.myId.rdGprIdxVec(0) := 0x0
+        outp.myId.rdGprIdxVec(1) := 0x0
       }
       is (LuiRdImm31Downto12.op) {
         setImm(encInstr=encInstrU.last)
         setOp(LuiRdImm31Downto12, encInstrU.last)
-        upPayload.myId.rdGprIdxVec(0) := 0x0
-        upPayload.myId.rdGprIdxVec(1) := 0x0
+        outp.myId.rdGprIdxVec(0) := 0x0
+        outp.myId.rdGprIdxVec(1) := 0x0
       }
       is (AuipcRdImm31Downto12.op) {
         setImm(encInstr=encInstrU.last)
         setOp(AuipcRdImm31Downto12, encInstrU.last)
-        upPayload.myId.rdGprIdxVec(0) := 0x0
-        upPayload.myId.rdGprIdxVec(1) := 0x0
+        outp.myId.rdGprIdxVec(0) := 0x0
+        outp.myId.rdGprIdxVec(1) := 0x0
       }
     }
   }

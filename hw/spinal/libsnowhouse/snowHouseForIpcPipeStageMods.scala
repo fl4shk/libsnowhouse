@@ -73,7 +73,7 @@ case class SnowHouseForIpcInstrFetchPayload(
   ) generate (
     UInt(cfg.subCfg.lcvIbusEtcCfg.loBusCfg.srcWidth bits)
   )
-  val psIfRegPcSetItCnt = (
+  val regPcSetItCnt = (
     //_haveInstrFetch
     true
   ) generate (
@@ -85,18 +85,18 @@ case class SnowHouseForIpcInstrDecodePayload(
   cfg: SnowHouseConfig
 ) extends Bundle {
   //--------
-  val regPcSetItCnt = (
-    //_haveInstrDecode
-    true
-  ) generate (
-    Vec.fill(cfg.lowerMyFanoutMain)(
-      UInt(
-        //cfg.instrCntWidth bits
-        //2 bits
-        cfg.regPcSetItCntWidth bits
-      )
-    )
-  )
+  //val regPcSetItCnt = (
+  //  //_haveInstrDecode
+  //  true
+  //) generate (
+  //  Vec.fill(cfg.lowerMyFanoutMain)(
+  //    UInt(
+  //      //cfg.instrCntWidth bits
+  //      //2 bits
+  //      cfg.regPcSetItCntWidth bits
+  //    )
+  //  )
+  //)
   //--------
   //val splitOp = (
   //  //_haveInstrDecode
@@ -122,14 +122,14 @@ case class SnowHouseForIpcInstrDecodePayload(
     )
   )
   //--------
-  val encInstr = (
-    //_haveInstrDecode
-    true
-  ) generate (
-    Vec.fill(cfg.optMaxNumWrGprs)(
-      UInt(cfg.instrMainWidth bits)
-    )
-  )
+  //val encInstr = (
+  //  //_haveInstrDecode
+  //  true
+  //) generate (
+  //  Vec.fill(cfg.optMaxNumWrGprs)(
+  //    UInt(cfg.instrMainWidth bits)
+  //  )
+  //)
   //--------
   val rdGprIdxVec = (
     //_haveInstrDecode
@@ -242,6 +242,7 @@ case class SnowHouseForIpcPreFwdAndRegClaimPayload(
   )
   //--------
 }
+
 case class SnowHouseForIpcExecutePayload(
   cfg: SnowHouseConfig,
 ) extends Bundle {
@@ -271,6 +272,7 @@ case class SnowHouseForIpcExecutePayload(
   )
   //--------
 }
+
 case class SnowHouseForIpcWriteBackPayload(
   cfg: SnowHouseConfig,
 ) extends Bundle {
@@ -568,7 +570,7 @@ case class SnowHouseForIpcPipeStageInstrFetch(
         item := inp.addr.resize(item.getWidth)
       })
       outp.myIf.myIbusSrc := inp.src
-      outp.myIf.psIfRegPcSetItCnt.lsb := rSavedSetPc.fire
+      outp.myIf.regPcSetItCnt.lsb := rSavedSetPc.fire
     }
   )
   //--------
@@ -634,24 +636,27 @@ case class SnowHouseForIpcPipeStageInstrDecode(
   )
 
   //val myInstr = UInt(cfg.instrMainWidth bits)
-  val upPayload = cloneOf(io.down.payload)
-  upPayload.allowOverride
-  upPayload := upPayload.getZero
+  val outp = cloneOf(io.down.payload)
+  outp.myId.allowOverride
+  outp.myId := outp.myId.getZero
 
   // TODO: multiple instructions in one cycle
-  def myInstr = upPayload.myId.encInstr.head
+  //def myInstr = outp.myId.encInstr.head
+  val myInstr = UInt(cfg.instrMainWidth bits)
 
   // TODO: *maybe* the `.throwWhen(...)` is unnecessary?
   myTempJoin.throwWhen(
     myTempJoin._1.myIf.myIbusSrc =/= myTempJoin._2.src
   ).translateInto(myDownStm)(
-    dataAssignment=(outp, inp) => {
-      //when (inp._1.myIf.myIbusSrc === inp._2.src) {
-      //} otherwise {
-      //}
-      myInstr := inp._2.data
+    dataAssignment=(myDownOutp, myJoinInp) => {
+      outp.myIf := myJoinInp._1.myIf
+      myInstr := myJoinInp._2.data
+      myDownOutp := outp
     }
-  ) 
+  )
+  val myDecodeArea = (
+    cfg.doForIpcInstrDecodeFunc(this)
+  )
   //--------
 }
 
