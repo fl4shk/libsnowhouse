@@ -284,53 +284,54 @@ case class SnowHouseForIpcPayload(
   )
   //--------
   // InstrFetch
-  val myInstrFetchPayload = (
+  val myIf = (
     _haveInstrFetch
   ) generate (
     SnowHouseForIpcInstrFetchPayload(cfg=cfg)
   )
+
   def myRegPcRange = (
-    myInstrFetchPayload.myRegPcVec.head.high
+    myIf.myRegPcVec.head.high
     downto log2Up(cfg.instrSizeBytes)
   )
   //--------
   // InstrDecode
-  val myInstrDecodePayload = (
+  val myId = (
     _haveInstrDecode
   ) generate (
     SnowHouseForIpcInstrDecodePayload(cfg=cfg)
   )
   //--------
   // RegRename
-  val myRegRenamePayload = (
+  val myRr = (
     _haveRegRename
   ) generate (
     SnowHouseForIpcRegRenamePayload(cfg=cfg)
   )
   //--------
   // OooIssue
-  val myOooIssuePayload = (
+  val myOi = (
     _haveOooIssue
   ) generate (
     SnowHouseForIpcOooIssuePayload(cfg=cfg)
   )
   //--------
   // PreFwdAndRegClaim
-  val myPreFwdAndRegClaimPayload = (
+  val myPfrc = (
     _havePreFwdAndRegClaim
   ) generate (
     SnowHouseForIpcPreFwdAndRegClaimPayload(cfg=cfg)
   )
   //--------
   // Execute
-  val myExecutePayload = (
+  val myEx = (
     _haveExecute
   ) generate (
     SnowHouseForIpcExecutePayload(cfg=cfg)
   )
   //--------
   // Write Back
-  val myWriteBackPayload = (
+  val myWb = (
     _haveWriteBack
   ) generate (
     SnowHouseForIpcWriteBackPayload(cfg=cfg)
@@ -339,7 +340,6 @@ case class SnowHouseForIpcPayload(
   val bubble = (
     Bool()
   )
-  //--------
   //--------
 }
 
@@ -480,7 +480,7 @@ case class SnowHouseForIpcPipeStageInstrFetch(
     dataAssignment=(outp, inp) => {
       //outp := outp.getZero
       //outp.allowOverride
-      outp.myInstrFetchPayload.myIbusSrc := inp.src
+      outp.myIf.myIbusSrc := inp.src
     }
   )
   //--------
