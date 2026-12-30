@@ -760,15 +760,24 @@ case class SnowHouseForFmaxConfig(
   optForIpc: Boolean=(
     true,
   ),
+  optForIpcIfUntilIdNumStages: Int=(
+    2
+  ),
   optMaxNumWrGprs: Int=(
     1
   ),
 ) {
   if (!optForIpc) {
     require(
+      optForIpcIfUntilIdNumStages == 1
+    )
+    require(
       optMaxNumWrGprs == 1
     )
   } else { // if (optForIpc)
+    require(
+      optForIpcIfUntilIdNumStages >= 1
+    )
     require(
       optMaxNumWrGprs >= 1
     )
@@ -915,6 +924,16 @@ case class SnowHouseConfig(
     optForFmaxCfg match {
       case Some(myForFmaxCfg) => {
         myForFmaxCfg.optMaxNumWrGprs
+      }
+      case None => {
+        1
+      }
+    }
+  )
+  val optForIpcIfUntilIdNumStages = (
+    optForFmaxCfg match {
+      case Some(myForFmaxCfg) => {
+        myForFmaxCfg.optForIpcIfUntilIdNumStages
       }
       case None => {
         1

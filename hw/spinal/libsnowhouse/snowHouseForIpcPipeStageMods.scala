@@ -257,25 +257,25 @@ case class SnowHouseForIpcPayload(
   cfg: SnowHouseConfig,
   mask: Long=0
 ) extends Bundle {
-  private val _haveInstrFetch = (
+  private[libsnowhouse] val _haveInstrFetch = (
     (mask & MyForIpcPipeStageKind.InstrFetch.flag) != 0.toLong
   )
-  private val _haveInstrDecode = (
+  private[libsnowhouse] val _haveInstrDecode = (
     (mask & MyForIpcPipeStageKind.InstrDecode.flag) != 0.toLong
   )
-  private val _haveRegRename = (
+  private[libsnowhouse] val _haveRegRename = (
     (mask & MyForIpcPipeStageKind.RegRename.flag) != 0.toLong
   )
-  private val _haveOooIssue = (
+  private[libsnowhouse] val _haveOooIssue = (
     (mask & MyForIpcPipeStageKind.OooIssue.flag) != 0.toLong
   )
-  private val _havePreFwdAndRegClaim = (
+  private[libsnowhouse] val _havePreFwdAndRegClaim = (
     (mask & MyForIpcPipeStageKind.PreFwdAndRegClaim.flag) != 0.toLong
   )
-  private val _haveExecute = (
+  private[libsnowhouse] val _haveExecute = (
     (mask & MyForIpcPipeStageKind.Execute.flag) != 0.toLong
   )
-  private val _haveWriteBack = (
+  private[libsnowhouse] val _haveWriteBack = (
     (mask & MyForIpcPipeStageKind.WriteBack.flag) != 0.toLong
   )
   //--------
@@ -351,8 +351,8 @@ case class SnowHouseForIpcSetPcPayload(
     cfg.optForIpc
   )
   //--------
-  val srcRegPc = UInt(cfg.mainAddrWidth bits)
-  val dstRegPc = UInt(cfg.mainAddrWidth bits)
+  val srcPc = UInt(cfg.mainAddrWidth bits)
+  val dstPc = UInt(cfg.mainAddrWidth bits)
   //--------
 }
 
@@ -465,6 +465,7 @@ case class SnowHouseForIpcPipeStageInstrFetch(
   ) {
     myH2dPushStm.valid := True
   }
+
   //--------
   val myIbusTempFork = StreamFork(
     input=myH2dPushStm,
@@ -474,13 +475,57 @@ case class SnowHouseForIpcPipeStageInstrFetch(
   //--------
   io.myIbusH2dPushStm << myIbusTempFork.head
   //--------
+
+  //val stickySetPc = {
+  //  val temp = (
+  //    Flow(SnowHouseForIpcSetPcPayload(cfg=cfg))
+  //  )
+  //  //temp.foreach(item => {
+  //  //  item := RegNext(item, init=item.getZero)
+  //  //})
+  //  temp := RegNext(temp, init=temp.getZero)
+  //  temp.setName(s"psIf_stickySetPc")
+  //}
+
+  //when (io.setPc.valid) {
+  //  //stickySetPc.foreach(_.valid := True)
+  //  //stickySetPc(0).btbElemWithBrKind.allowOverride
+  //  //stickySetPc(0).btbElemWithBrKind := io.setPc.btbElemWithBrKind
+  //  //stickySetPc(0).nextPc.allowOverride
+  //  //stickySetPc(0).nextPc := io.setPc.nextPc
+
+  //  stickySetPc.valid := True
+  //  stickySetPc.payload := io.setPc.payload
+  //}
+  val rSavedSetPc = (
+    RegInit(cloneOf(io.setPc).getZero)
+  )
+
+  when (io.setPc.fire) {
+    rSavedSetPc.valid := True
+    rSavedSetPc.payload := io.setPc.payload
+  }
+
+  when (rSavedSetPc.fire) {
+    myH2dPushStm.addr := rSavedSetPc.dstPc
+  }
+
+  when (
+    rSavedSetPc.fire
+    && myH2dPushStm.fire
+  ) {
+    rSavedSetPc.valid := False
+  }
+
   myIbusTempFork.last.translateInto(
     io.down
   )(
     dataAssignment=(outp, inp) => {
-      //outp := outp.getZero
-      //outp.allowOverride
+      outp.myIf.myRegPcVec.foreach(item => {
+        item := inp.addr.resize(item.getWidth)
+      })
       outp.myIf.myIbusSrc := inp.src
+      outp.myIf.psIfRegPcSetItCnt.lsb := rSavedSetPc.fire
     }
   )
   //--------
