@@ -1873,6 +1873,537 @@ object SnowHouseRiscv32PipeStageInstrDecode {
       }
     }
   }
+
+  def apply(
+    psId: SnowHouseForIpcPipeStageInstrDecode
+  ) = new Area {
+    import Rv32RType.Op._
+    import Rv32IType.Op._
+    import Rv32SType.Op._
+    import Rv32BType.Op._
+    import Rv32JType.Op._
+    import Rv32UType.Op._
+
+    def upPayload = psId.upPayload
+    //def myTempBtbElem = psId.myTempBtbElem
+    //myTempBtbElem := (
+    //  myTempBtbElem.getZero
+    //)
+    //myTempBtbElem.dstRegPc.allowOverride
+
+    //def io = psId.io
+    def cfg = psId.cfg
+    //def cId = psId.cId
+
+    def myEncInstrSize = 2
+    val encInstrR = Vec.fill(myEncInstrSize)(Rv32RType.EncInstr())
+    val encInstrI = Vec.fill(myEncInstrSize)(Rv32IType.EncInstr())
+    val encInstrS = Vec.fill(myEncInstrSize)(Rv32SType.EncInstr())
+    val encInstrB = Vec.fill(myEncInstrSize)(Rv32BType.EncInstr())
+    val encInstrJ = Vec.fill(myEncInstrSize)(Rv32JType.EncInstr())
+    val encInstrU = Vec.fill(myEncInstrSize)(Rv32UType.EncInstr())
+
+    for (idx <- 0 until myEncInstrSize) {
+      encInstrR(idx).assignFromBits(psId.myInstr.asBits)
+      encInstrI(idx).assignFromBits(psId.myInstr.asBits)
+      encInstrS(idx).assignFromBits(psId.myInstr.asBits)
+      encInstrB(idx).assignFromBits(psId.myInstr.asBits)
+      encInstrJ(idx).assignFromBits(psId.myInstr.asBits)
+      encInstrU(idx).assignFromBits(psId.myInstr.asBits)
+    }
+
+    //val myNonScoreboardArea = (
+    //  !cfg.optScoreboard
+    //) generate (new Area {
+    //  val tempHaveHazardAddrCheckVec = (
+    //    Vec.fill(upPayload.myDoHaveHazardAddrCheckVec.size)(
+    //      Vec.fill(
+    //        // old "scoreboard" code: //upPayload.gprIdxVec.size + 2
+    //        upPayload.gprIdxVec.size - 1
+    //      )(
+    //        Bool()
+    //      )
+    //    )
+    //  )
+    //  val myHistLastGprIdx = (
+    //    History(
+    //      that=(
+    //        upPayload.gprIdxVec
+    //      ),
+    //      length=(
+    //        tempHaveHazardAddrCheckVec.size + 1
+    //      ),
+    //      when=(
+    //        //psId.up.isFiring
+    //        //psId.down.isFiring
+    //        psId.myNonBubbleCond
+    //      ),
+    //      init=(
+    //        //encInstr.last.raIdx.getZero
+    //        upPayload.gprIdxVec.getZero
+    //      )
+    //    )
+    //  )
+    //  for (
+    //    // old "scoreboard" code:
+    //    //idx <- 0 until upPayload.gprIdxVec.size + 2
+    //    idx <- 0 until upPayload.gprIdxVec.size - 1
+    //  ) {
+    //    //if (idx < upPayload.gprIdxVec.size - 1) {
+    //      val tempRegIdx: UInt = (
+    //        if (idx == 0) {
+    //          //encInstrR.head.rd
+    //          encInstrR.head.rs1
+    //        } else if (idx == 1) {
+    //          //encInstrR.head.rs1
+    //          encInstrR.head.rs2
+    //        }
+    //        //else if (idx == 2) 
+    //        //{
+    //        //  //encInstrR.head.rs2
+    //        //} 
+    //        else {
+    //          assert(
+    //            false,
+    //            s"${idx} ${upPayload.gprIdxVec.size - 1}"
+    //          )
+    //          encInstrR.head.rd
+    //        }
+    //      )
+    //      for (jdx <- 0 until tempHaveHazardAddrCheckVec.size) {
+    //        tempHaveHazardAddrCheckVec(jdx)(idx) := (
+    //          (
+    //            tempRegIdx === myHistLastGprIdx(jdx + 1).last
+    //            && tempRegIdx.orR // check for non-zero
+    //          )
+    //          //|| (
+    //          //  tempRegIdx === 3
+    //          //)
+    //        )
+    //      }
+    //    //} else { // if (idx >= upPayload.gprIdxVec.size - 1)
+    //    //  val tempRegIdx = encInstrR.head.rd
+    //    //  for (jdx <- 0 until tempHaveHazardAddrCheckVec.size) {
+    //    //    tempHaveHazardAddrCheckVec(jdx)(idx) := (
+    //    //      (
+    //    //        tempRegIdx === myHistLastGprIdx(jdx + 1)(idx % 3)
+    //    //        && tempRegIdx.orR // check for non-zero
+    //    //      )
+    //    //    )
+    //    //  }
+    //    //}
+    //  }
+    //  for (
+    //    jdx <- 0 until tempHaveHazardAddrCheckVec.size
+    //  ) {
+    //    upPayload.myDoHaveHazardAddrCheckVec(jdx) := (
+    //      tempHaveHazardAddrCheckVec(jdx).reduceLeft(_ || _)
+    //    )
+    //  }
+    //})
+
+    //when (upPayload.bubble) {
+    //  //encInstr.last := encInstr.last.getZero
+
+    //  //for (idx <- 0 until myEncInstrSize) {
+    //    encInstrR.last := encInstrR.last.getZero
+    //    encInstrI.last := encInstrI.last.getZero
+    //    encInstrS.last := encInstrS.last.getZero
+    //    encInstrB.last := encInstrB.last.getZero
+    //    encInstrJ.last := encInstrJ.last.getZero
+    //    encInstrU.last := encInstrU.last.getZero
+    //  //}
+    //}
+
+    //for (idx <- 0 until cfg.maxNumGprsPerInstr) {
+    //  for (jdx <- 0 until cfg.regFileCfg.modMemWordValidSize) {
+    //    upPayload.myId.gprIsZeroVec(idx)(jdx) := (
+    //      upPayload.gprIdxVec(idx) === 0x0
+    //      || upPayload.instrCnt.myPsIdBubble.last
+    //    )
+    //  }
+    //  for (jdx <- 0 until cfg.regFileCfg.modMemWordValidSize + 1) {
+    //    upPayload.gprIsNonZeroVec(idx)(jdx) := (
+    //      upPayload.gprIdxVec(idx) =/= 0x0
+    //      && !upPayload.instrCnt.myPsIdBubble.last
+    //    )
+    //  }
+    //}
+    for (idx <- 0 until cfg.regFileCfg.modRdPortCnt) {
+      upPayload.myId.rdGprIsZeroVec(idx) := (
+        upPayload.myId.rdGprIdxVec(idx) === 0x0
+      )
+    }
+    for (idx <- 0 until cfg.optMaxNumWrGprs) {
+      upPayload.myId.wrGprIsZeroVec(idx) := (
+        upPayload.myId.rdGprIdxVec(idx) === 0x0
+      )
+    }
+
+    upPayload.myId.rdGprIdxVec(0) := encInstrR.last.rs1.resized
+    upPayload.myId.rdGprIdxVec(1) := encInstrR.last.rs2.resized
+    //upPayload.gprIdxVec(2) := encInstrR.last.rd.resized
+    upPayload.myId.wrGprIdxVec(0) := encInstrR.last.rd.resized
+
+    upPayload.myId.op.valid := False
+    upPayload.myId.op.payload := upPayload.myId.op.payload.getZero
+
+    //upPayload.splitOp.setToDefault()
+    //if (upPayload.splitOp.scoreboardOpCanBeOooIssued != null) {
+    //  upPayload.splitOp.scoreboardOpCanBeOooIssued.head := True
+    //}
+    //upPayload.splitOp.opIsDualWidth := False
+    //upPayload.aluOp := (
+    //  LcvAluDel1InpOpEnum.ZERO
+    //  //LcvAluDel1InpOpEnum.OP_GET_INP_A
+    //)
+    //upPayload.aluOp.allowOverride
+
+    //val mySplitOp = upPayload.splitOp
+
+    //psId.myTempOpIsMemAccessLoad := (
+    //  encInstrI.head.opcode === LwRdRs1Imm.op
+    //)
+    //psId.myTempOpIsMemAccessStore := (
+    //  //False
+    //  encInstrS.head.opcode === SwRs2Rs1Imm.op
+    //)
+    //psId.myTempOpMayNeedHazardCheck := (
+    //  encInstrI.head.opcode === LwRdRs1Imm.op
+    //  //|| encInstrS.head.opcode === SwRs2Rs1Imm.op
+    //  ////|| upPayload.splitOp.opIsMultiCycle
+    //  //|| encInstrU.head.opcode === AuipcRdImm31Downto12.op
+    //  //// this is also updated later...
+    //)
+    //psId.myTempOpIsJmpBr := (
+    //  encInstrB.head.opcode === BeqRs1Rs2Imm.op
+    //  // please excuse the use of `encInstrB` for `Jal` and `Jalr`!
+    //  || encInstrB.head.opcode === JalRdImm.op
+    //  || encInstrB.head.opcode === JalrRdRs1Imm.op
+    //)
+    //psId.myTempOpIsDualWidth := False
+
+    def setImm(
+      encInstr: Any,
+      haveShiftImm5: Boolean=false,
+    ): Area = new Area {
+      if (
+        encInstr == encInstrR.last
+      ) {
+        upPayload.myId.imm.foreach(item => {
+          item := 0x0 //encInstrR.last.myTempImm()
+        })
+      } else if (
+        encInstr == encInstrI.last
+      ) {
+        upPayload.myId.imm.foreach(item => {
+          item := (
+            if (!haveShiftImm5) (
+              encInstrI.last.myTempImm().asUInt
+            ) else (
+              encInstrI.last.myImm4dt0()
+            )
+          )
+        })
+      } else if (
+        encInstr == encInstrS.last
+      ) {
+        //psId.myTempOpIsMemAccessStore := True
+        upPayload.myId.imm.foreach(item => {
+          item := encInstrS.last.myTempImm().asUInt
+        })
+      } else if (
+        encInstr == encInstrB.last
+      ) {
+        upPayload.myId.imm.foreach(item => {
+          item := encInstrB.last.myTempImm().asUInt
+        })
+      } else if (
+        encInstr == encInstrJ.last
+      ) {
+        upPayload.myId.imm.foreach(item => {
+          item := encInstrJ.last.myTempImm().asUInt
+        })
+      } else if (
+        encInstr == encInstrU.last
+      ) {
+        upPayload.myId.imm.foreach(item => {
+          item := encInstrU.last.myTempImm().asUInt
+        })
+      } else {
+        require(
+          false
+        )
+      }
+    }
+
+    def setOp(
+      someOp: Any,
+      encInstr: Any,
+    ): Area = new Area {
+      var found: Boolean = false
+      for (
+        ((tuple, opInfo), opInfoIdx)
+        <- cfg.opInfoMap.view.zipWithIndex
+      ) {
+        if (someOp == tuple) {
+          upPayload.myId.op.valid := True
+          upPayload.myId.op.payload := (
+            opInfoIdx
+            //1 << opInfoIdx
+          )
+          found = true
+          //println(
+          //  s"upPayload.myId.op: "
+          //  + s"${tuple._3} // ${opInfoIdx}"
+          //)
+        }
+      }
+      require(
+        found,
+        s"Eek! Unknown `someOp`!"
+      )
+    }
+
+    switch (encInstrR.last.opcode) {
+      is (AddRdRs1Rs2.op) {
+        switch (encInstrR.last.funct7) {
+          is (AddRdRs1Rs2.f7) {
+            switch (encInstrR.last.funct3) {
+              is (AddRdRs1Rs2.f3) {
+                setOp(AddRdRs1Rs2, encInstrR.last)
+              }
+              is (XorRdRs1Rs2.f3) {
+                setOp(XorRdRs1Rs2, encInstrR.last)
+              }
+              is (OrRdRs1Rs2.f3) {
+                setOp(OrRdRs1Rs2, encInstrR.last)
+              }
+              is (AndRdRs1Rs2.f3) {
+                setOp(AndRdRs1Rs2, encInstrR.last)
+              }
+              is (SllRdRs1Rs2.f3) {
+                setOp(SllRdRs1Rs2, encInstrR.last)
+              }
+              is (SrlRdRs1Rs2.f3) {
+                setOp(SrlRdRs1Rs2, encInstrR.last)
+              }
+              is (SltRdRs1Rs2.f3) {
+                setOp(SltRdRs1Rs2, encInstrR.last)
+              }
+              is (SltuRdRs1Rs2.f3) {
+                setOp(SltuRdRs1Rs2, encInstrR.last)
+              }
+            }
+          }
+          is (SubRdRs1Rs2.f7) {
+            when (!encInstrR.last.funct3.orR) {
+              setOp(SubRdRs1Rs2, encInstrR.last)
+            } otherwise {
+              setOp(SraRdRs1Rs2, encInstrR.last)
+            }
+          }
+          is (Sh1addRdRs1Rs2.f7) {
+            // "Zba" extension
+            switch (encInstrR.last.funct3) {
+              is (Sh1addRdRs1Rs2.f3) {
+                setOp(Sh1addRdRs1Rs2, encInstrR.last)
+              }
+              is (Sh2addRdRs1Rs2.f3) {
+                setOp(Sh2addRdRs1Rs2, encInstrR.last)
+              }
+              //is (Sh3addRdRs1Rs2.f3) 
+              default {
+                setOp(Sh3addRdRs1Rs2, encInstrR.last)
+              }
+            }
+          }
+          is (CzeroEqzRdRs1Rs2.f7) {
+            // "Zicond" extension
+            when (!encInstrR.last.funct3(1)) {
+              setOp(CzeroEqzRdRs1Rs2, encInstrR.last)
+            } otherwise {
+              setOp(CzeroNezRdRs1Rs2, encInstrR.last)
+            }
+          }
+          default {
+            // assume it's one of the `M` extension instructions
+            //psId.myTempOpMayNeedHazardCheck := True
+            switch (encInstrR.last.funct3) {
+              is (MulRdRs1Rs2.f3) {
+                setOp(MulRdRs1Rs2, encInstrR.last)
+              }
+              is (MulhRdRs1Rs2.f3) {
+                setOp(MulhRdRs1Rs2, encInstrR.last)
+              }
+              is (MulhsuRdRs1Rs2.f3) {
+                setOp(MulhsuRdRs1Rs2, encInstrR.last)
+              }
+              is (MulhuRdRs1Rs2.f3) {
+                setOp(MulhuRdRs1Rs2, encInstrR.last)
+              }
+              is (DivRdRs1Rs2.f3) {
+                setOp(DivRdRs1Rs2, encInstrR.last)
+              }
+              is (DivuRdRs1Rs2.f3) {
+                setOp(DivuRdRs1Rs2, encInstrR.last)
+              }
+              is (RemRdRs1Rs2.f3) {
+                setOp(RemRdRs1Rs2, encInstrR.last)
+              }
+              is (RemuRdRs1Rs2.f3) {
+                setOp(RemuRdRs1Rs2, encInstrR.last)
+              }
+            }
+          }
+        }
+      }
+      is (FixedImulRdRs1Rs2.op) {
+        when (!encInstrR.last.funct7(0)) {
+          setOp(FixedImulRdRs1Rs2, encInstrR.last)
+        } otherwise {
+          setOp(FixedIdivRdRs1Rs2, encInstrR.last)
+        }
+      }
+      is (AddiRdRs1Imm.op) {
+        setImm(encInstr=encInstrI.last)
+        upPayload.myId.rdGprIdxVec(1) := 0x0
+
+        switch (encInstrI.last.funct3) {
+          is (AddiRdRs1Imm.f3) {
+            setOp(AddiRdRs1Imm, encInstrI.last)
+          }
+          is (XoriRdRs1Imm.f3) {
+            setOp(XoriRdRs1Imm, encInstrI.last)
+          }
+          is (OriRdRs1Imm.f3) {
+            setOp(OriRdRs1Imm, encInstrI.last)
+          }
+          is (AndiRdRs1Imm.f3) {
+            setOp(AndiRdRs1Imm, encInstrI.last)
+          }
+
+          // rd = rs1 << imm[0:4]
+          is (SlliRdRs1Imm.f3) {
+            setImm(encInstr=encInstrI.last, haveShiftImm5=true)
+            setOp(SlliRdRs1Imm, encInstrI.last)
+          }
+
+          is (SrliRdRs1Imm.f3) {
+            setImm(encInstr=encInstrI.last, haveShiftImm5=true)
+            when (!encInstrI.last.myImm11dt5().orR) {
+              // rd = rs1 >> imm[0:4]
+              setOp(SrliRdRs1Imm, encInstrI.last)
+            } otherwise {
+              // rd = rs1 >> imm[0:4] msb-extends
+              setOp(SraiRdRs1Imm, encInstrI.last)
+            }
+          }
+
+          is (SltiRdRs1Imm.f3) {
+            setOp(SltiRdRs1Imm, encInstrI.last)
+          }
+          is (SltiuRdRs1Imm.f3) {
+            setOp(SltiuRdRs1Imm, encInstrI.last)
+          }
+        }
+      }
+      is (LbRdRs1Imm.op) {
+        setImm(encInstr=encInstrI.last)
+        upPayload.myId.rdGprIdxVec(1) := 0x0
+
+        switch (encInstrI.last.funct3) {
+          is (LbRdRs1Imm.f3) {
+            setOp(LbRdRs1Imm, encInstrI.last)
+          }
+          is (LhRdRs1Imm.f3) {
+            setOp(LhRdRs1Imm, encInstrI.last)
+          }
+          is (LwRdRs1Imm.f3) {
+            setOp(LwRdRs1Imm, encInstrI.last)
+          }
+          is (LbuRdRs1Imm.f3) {
+            setOp(LbuRdRs1Imm, encInstrI.last)
+          }
+          is (LhuRdRs1Imm.f3) {
+            setOp(LhuRdRs1Imm, encInstrI.last)
+          }
+        }
+        upPayload.myId.wrGprIdxVec.head := encInstrR.last.rd.resized
+        upPayload.myId.rdGprIdxVec(0) := encInstrR.last.rs1.resized
+        upPayload.myId.rdGprIdxVec(1) := 0x0
+      }
+      is (JalrRdRs1Imm.op) {
+        setImm(encInstr=encInstrI.last)
+        upPayload.myId.rdGprIdxVec(1) := 0x0
+        setOp(JalrRdRs1Imm, encInstrI.last)
+      }
+      is (SbRs2Rs1Imm.op) {
+        setImm(encInstr=encInstrS.last)
+        switch (encInstrS.last.funct3) {
+          is (SbRs2Rs1Imm.f3) {
+            setOp(SbRs2Rs1Imm, encInstrS.last)
+          }
+          is (ShRs2Rs1Imm.f3) {
+            setOp(ShRs2Rs1Imm, encInstrS.last)
+          }
+          is (SwRs2Rs1Imm.f3) {
+            setOp(SwRs2Rs1Imm, encInstrS.last)
+          }
+        }
+        //upPayload.gprIdxVec.last := 0x0
+        //if (cfg.optScoreboard) {
+        //  upPayload.gprIdxVec.last := encInstrR.last.rs2
+        //} else {
+          upPayload.myId.wrGprIdxVec.head := 0x0
+        //}
+        upPayload.myId.rdGprIdxVec(0) := encInstrR.last.rs1.resized
+        upPayload.myId.rdGprIdxVec(1) := encInstrR.last.rs2.resized
+      }
+      is (BeqRs1Rs2Imm.op) {
+        setImm(encInstr=encInstrB.last)
+        switch (encInstrB.last.funct3) {
+          is (BeqRs1Rs2Imm.f3) {
+            setOp(BeqRs1Rs2Imm, encInstrB.last)
+          }
+          is (BneRs1Rs2Imm.f3) {
+            setOp(BneRs1Rs2Imm, encInstrB.last)
+          }
+          is (BltRs1Rs2Imm.f3) {
+            setOp(BltRs1Rs2Imm, encInstrB.last)
+          }
+          is (BgeRs1Rs2Imm.f3) {
+            setOp(BgeRs1Rs2Imm, encInstrB.last)
+          }
+          is (BltuRs1Rs2Imm.f3) {
+            setOp(BltuRs1Rs2Imm, encInstrB.last)
+          }
+          is (BgeuRs1Rs2Imm.f3) {
+            setOp(BgeuRs1Rs2Imm, encInstrB.last)
+          }
+        }
+        upPayload.myId.wrGprIdxVec.head := 0x0
+      }
+      is (JalRdImm.op) {
+        setImm(encInstr=encInstrJ.last)
+        setOp(JalRdImm, encInstrJ.last)
+        upPayload.myId.rdGprIdxVec(0) := 0x0
+        upPayload.myId.rdGprIdxVec(1) := 0x0
+      }
+      is (LuiRdImm31Downto12.op) {
+        setImm(encInstr=encInstrU.last)
+        setOp(LuiRdImm31Downto12, encInstrU.last)
+        upPayload.myId.rdGprIdxVec(0) := 0x0
+        upPayload.myId.rdGprIdxVec(1) := 0x0
+      }
+      is (AuipcRdImm31Downto12.op) {
+        setImm(encInstr=encInstrU.last)
+        setOp(AuipcRdImm31Downto12, encInstrU.last)
+        upPayload.myId.rdGprIdxVec(0) := 0x0
+        upPayload.myId.rdGprIdxVec(1) := 0x0
+      }
+    }
+  }
 }
 
 case class SnowHouseRiscv32Config(
@@ -2178,6 +2709,7 @@ case class SnowHouseRiscv32Config(
       optForFmaxCfg
     ),
     doInstrDecodeFunc=SnowHouseRiscv32PipeStageInstrDecode.apply,
+    doForIpcInstrDecodeFunc=SnowHouseRiscv32PipeStageInstrDecode.apply,
     optBranchPredictorKind=Some(
       //SnowHouseBranchPredictorKind.FwdNotTknBakTkn(
       //  branchTgtBufSizeLog2=(

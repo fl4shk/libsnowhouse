@@ -2655,6 +2655,15 @@ object SnowHouseCpuPipeStageInstrDecode {
       })
     }
   }
+  def apply(
+    psId: SnowHouseForIpcPipeStageInstrDecode
+  ) = new Area {
+    import SnowHouseCpuOp._
+    // TODO: implement this function!
+    require(
+      false
+    )
+  }
 }
 //case class SnowHouseCpuPipeStageInstrDecode(
 //  //args: 
@@ -3859,6 +3868,7 @@ case class SnowHouseCpuConfig(
     //  )
     //),
     doInstrDecodeFunc=SnowHouseCpuPipeStageInstrDecode.apply,
+    doForIpcInstrDecodeFunc=SnowHouseCpuPipeStageInstrDecode.apply,
     optBranchPredictorKind=Some(
       //SnowHouseBranchPredictorKind.FwdNotTknBakTkn(
       //  //mainWidth=mainWidth,

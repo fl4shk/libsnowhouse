@@ -99,14 +99,18 @@ case class SnowHouseForIpcInstrDecodePayload(
   )
   //--------
   //val splitOp = (
+  //  //_haveInstrDecode
+  //  true
+  //) generate (
   //  SnowHouseForIpcSplitOp(cfg=cfg)
   //)
+
   val op = (
     //_haveInstrDecode
     true
   ) generate (
     // TODO: *maybe* support a new `splitOp` impl?
-    UInt(log2Up(cfg.opInfoMap.size) bits)
+    Flow(UInt(log2Up(cfg.opInfoMap.size) bits))
   )
   //--------
   val imm = (
@@ -141,6 +145,25 @@ case class SnowHouseForIpcInstrDecodePayload(
   ) generate (
     Vec.fill(cfg.optMaxNumWrGprs)(
       UInt(log2Up(cfg.numGprs) bits)
+    )
+  )
+  //--------
+  val rdGprIsZeroVec = (
+    //_haveInstrDecode
+    true
+  ) generate (
+    Vec.fill(cfg.regFileCfg.modRdPortCnt)(
+      //UInt(log2Up(cfg.numGprs) bits)
+      Bool()
+    )
+  )
+  val wrGprIsZeroVec = (
+    //_haveInstrDecode
+    true
+  ) generate (
+    Vec.fill(cfg.optMaxNumWrGprs)(
+      //UInt(log2Up(cfg.numGprs) bits)
+      Bool()
     )
   )
 }
@@ -610,6 +633,14 @@ case class SnowHouseForIpcPipeStageInstrDecode(
     io.myIbusD2hPopStm
   )
 
+  //val myInstr = UInt(cfg.instrMainWidth bits)
+  val upPayload = cloneOf(io.down.payload)
+  upPayload.allowOverride
+  upPayload := upPayload.getZero
+
+  // TODO: multiple instructions in one cycle
+  def myInstr = upPayload.myId.encInstr.head
+
   // TODO: *maybe* the `.throwWhen(...)` is unnecessary?
   myTempJoin.throwWhen(
     myTempJoin._1.myIf.myIbusSrc =/= myTempJoin._2.src
@@ -618,6 +649,7 @@ case class SnowHouseForIpcPipeStageInstrDecode(
       //when (inp._1.myIf.myIbusSrc === inp._2.src) {
       //} otherwise {
       //}
+      myInstr := inp._2.data
     }
   ) 
   //--------

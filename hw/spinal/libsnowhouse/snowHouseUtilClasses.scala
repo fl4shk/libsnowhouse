@@ -864,7 +864,7 @@ case class SnowHouseConfig(
   //--------
   doInstrDecodeFunc: (SnowHousePipeStageInstrDecode) => Area,
   //doForFmaxInstrDecodeFunc: (SnowHouseForFmaxPipeStageInstrDecode) => Area,
-  //doForIpcInstrDecodeFunc: (SnowHouseForIpcPipeStageInstrDecode) => Area,
+  doForIpcInstrDecodeFunc: (SnowHouseForIpcPipeStageInstrDecode) => Area,
   optBranchPredictorKind: Option[SnowHouseBranchPredictorKind],
   //--------
   instrRamKind: Int,
