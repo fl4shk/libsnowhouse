@@ -255,7 +255,7 @@ case class SnowHouseForIpcWriteBackPayload(
 
 case class SnowHouseForIpcPayload(
   cfg: SnowHouseConfig,
-  mask: Long=0
+  mask: Long
 ) extends Bundle {
   private[libsnowhouse] val _haveInstrFetch = (
     (mask & MyForIpcPipeStageKind.InstrFetch.flag) != 0.toLong
@@ -376,7 +376,12 @@ case class SnowHouseForIpcPipeStageInstrFetchIo(
   //--------
   val down = (
     master(Stream(
-      SnowHouseForIpcPayload(cfg=cfg)
+      SnowHouseForIpcPayload(
+        cfg=cfg,
+        mask=(
+          MyForIpcPipeStageKind.InstrFetch.flag
+        )
+      )
     ))
   )
   //--------
@@ -517,8 +522,23 @@ case class SnowHouseForIpcPipeStageInstrFetch(
     rSavedSetPc.valid := False
   }
 
+  val myDownStmVec = (
+    Vec.fill(cfg.optForIpcIfUntilIdNumStages)(
+      cloneOf(io.down)
+    )
+  )
+
+  for (idx <- 1 until myDownStmVec.size) {
+    if (idx + 1 < myDownStmVec.size) {
+      myDownStmVec(idx) <-/< myDownStmVec(idx - 1)
+    } else {
+      io.down << myDownStmVec(idx)
+    }
+  }
+
   myIbusTempFork.last.translateInto(
-    io.down
+    //io.down
+    myDownStmVec.head
   )(
     dataAssignment=(outp, inp) => {
       outp.myIf.myRegPcVec.foreach(item => {
@@ -530,6 +550,131 @@ case class SnowHouseForIpcPipeStageInstrFetch(
   )
   //--------
 }
+
+case class SnowHouseForIpcPipeStageInstrDecodeIo(
+  cfg: SnowHouseConfig
+) extends Bundle {
+  //--------
+  require(
+    cfg.optForIpc
+  )
+  //--------
+  val up = (
+    slave(Stream(
+      SnowHouseForIpcPayload(
+        cfg=cfg,
+        mask=(
+          MyForIpcPipeStageKind.InstrFetch.flag
+        )
+      )
+    ))
+  )
+  val down = (
+    master(Stream(
+      SnowHouseForIpcPayload(
+        cfg=cfg,
+        mask=(
+          MyForIpcPipeStageKind.InstrFetch.flag
+          | MyForIpcPipeStageKind.InstrDecode.flag
+        )
+      )
+    ))
+  )
+  //--------
+  val myIbusD2hPopStm = (
+    slave(Stream(
+      LcvBusD2hPayload(
+        cfg=cfg.subCfg.lcvIbusEtcCfg.loBusCfg,
+      )
+    ))
+  )
+  //--------
+}
+
+case class SnowHouseForIpcPipeStageInstrDecode(
+  cfg: SnowHouseConfig
+) extends Component {
+  //--------
+  require(
+    cfg.optForIpc
+  )
+  //--------
+  val io = SnowHouseForIpcPipeStageInstrDecodeIo(cfg=cfg)
+  //--------
+  val myDownStm = cloneOf(io.down)
+  io.down <-/< myDownStm
+  //--------
+  val myTempJoin = StreamJoin(
+    //myDownStm,
+    io.up,
+    io.myIbusD2hPopStm
+  )
+
+  // TODO: *maybe* the `.throwWhen(...)` is unnecessary?
+  myTempJoin.throwWhen(
+    myTempJoin._1.myIf.myIbusSrc =/= myTempJoin._2.src
+  ).translateInto(myDownStm)(
+    dataAssignment=(outp, inp) => {
+      //when (inp._1.myIf.myIbusSrc === inp._2.src) {
+      //} otherwise {
+      //}
+    }
+  ) 
+  //--------
+}
+
+//case class SnowHouseForIpcPipeStageBase(
+//  cfg: SnowHouseConfig
+//) extends Component {
+//  //--------
+//  require(
+//    cfg.optForIpc
+//  )
+//  //--------
+//  val io = SnowHouseForIpcPipeStageBaseIo(cfg=cfg)
+//  //--------
+//  val linkArr = PipeHelper.mkLinkArr()
+//  val pInp = Payload(cloneOf(io.up.payload))
+//  val pOutp = Payload(cloneOf(io.down.payload))
+//  val cLink = CtrlLink()
+//  val sLink = StageLink(
+//    up=cLink.down,
+//    down={
+//      val temp = Node()
+//      temp.setName("sLink_down")
+//      temp
+//    }
+//  )
+//  val s2mLink = S2MLink(
+//    up=sLink.down,
+//    down={
+//      val temp = Node()
+//      temp.setName("s2mLink_down")
+//      temp
+//    }
+//  )
+//  linkArr += cLink
+//  linkArr += sLink
+//  linkArr += s2mLink
+//  //--------
+//  def up = cLink.up
+//  def down = cLink.down
+//  //--------
+//  cLink.up.driveFrom(io.up)(
+//    con=(node, myUpInp) => {
+//      node(pInp) := myUpInp
+//    }
+//  )
+//
+//  s2mLink.down.driveTo(io.down)(
+//    con=(myDownOutp, node) => {
+//      myDownOutp := node(pOutp)
+//    }
+//  )
+//
+//  Builder(linkArr)
+//  //--------
+//}
 
 //case class SnowHouseForIpcPipeStageInstrFetch(
 //  cfg: SnowHouseConfig,
