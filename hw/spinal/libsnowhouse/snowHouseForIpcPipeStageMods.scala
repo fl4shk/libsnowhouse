@@ -103,7 +103,7 @@ case class SnowHouseForIpcInstrDecodePayload(
   //  Flow(UInt(log2Up(cfg.opInfoMap.size) bits))
   //)
 
-  val opIsNonFwd = Bool()
+  //val opIsNonFwd = Bool()
   //--------
   val imm = (
     Vec.fill(cfg.lowerMyFanoutMain)(
@@ -594,6 +594,9 @@ case class SnowHouseForIpcPipeStageInstrDecode(
   val io = SnowHouseForIpcPipeStageInstrDecodeIo(cfg=cfg)
   //--------
   val myBubbleCond = Bool()
+  myBubbleCond := (
+    RegNext(myBubbleCond, init=False)
+  )
 
   val myDownStmVec = Vec.fill(2)(
     cloneOf(io.down)
@@ -713,13 +716,19 @@ case class SnowHouseForIpcPipeStageInstrDecode(
 
   val myHistTempOpIsNonFwd = {
     val temp = MyTempOpIsNonFwd()
-    //temp.opIsNonFwd := upPayload(1).myId.opIsNonFwd
+    temp.opIsNonFwd := (
+      upPayload(1).myId.splitOp.opIsNonFwd
+      && !myBubbleCond
+    )
     temp.wrGprIdxVec := upPayload(1).myId.wrGprIdxVec
 
     History(
       that=temp,
       length=cfg.optForFmaxPsExFwdSize,
-      when=down.isFiring,
+      when=(
+        down.isFiring // allow bubbles to clear it!
+        //up.isFiring
+      ),
       init=temp.getZero,
     )
   }
@@ -736,7 +745,82 @@ case class SnowHouseForIpcPipeStageInstrDecode(
 
   val myFindFirst1Vec = Vec(myFindFirstMap.map(_._1))
   val myFindFirst2Vec = Vec(myFindFirstMap.map(_._2))
+  //when (LcvOrR(myFindFirst1Vec)) {
+  //}
 
+  val rBubbleCnt = (
+    RegInit(
+      Flow(UInt(log2Up(myHistTempOpIsNonFwd.length) bits)).getZero
+    )
+  )
+
+  //switch (
+  //  rBubbleCnt.fire
+  //  ## myFindFirst1Vec.asBits
+  //) {
+  //  for (idx <- 0 until myFindFirst1Vec.size) {
+  //    is (
+  //      //(1 << myFindFirst1Vec.asBits.getWidth)
+  //      //| 
+  //      idx
+  //    ) {
+  //      myBubbleCond := True
+
+  //      // TODO: more optimized number of stall cycles!
+  //      //rBubbleCnt.payload := 
+  //    }
+  //  }
+  //  //default {
+  //  //  when (
+  //  //    LcvOrR(rBubbleCnt.payload)
+  //  //  ) {
+  //  //  }
+  //  //  rBubbleCnt.payload := rBubbleCnt.payload - 1
+  //  //}
+  //}
+
+  when (
+    up.isValid
+    && !rBubbleCnt.fire
+    && LcvOrR(myFindFirst1Vec.asBits)
+  ) {
+    myBubbleCond := True
+    // TODO: more optimized number of stall cycles when there are more
+    // pipeline stages!
+    rBubbleCnt.payload := (
+      myHistTempOpIsNonFwd.length - 1
+    )
+  }
+
+  when (
+    RegNext(
+      (
+        down.isFiring
+        && rBubbleCnt.fire
+        && !LcvOrR(rBubbleCnt.payload)
+      ),
+      init=False
+    )
+  ) {
+    myBubbleCond := False
+  }
+
+  switch (
+    down.isFiring
+    ## rBubbleCnt.fire
+    ## LcvOrR(rBubbleCnt.payload)
+  ) {
+    is (M"110") {
+      rBubbleCnt.valid := False
+      //myBubbleCond := True
+    }
+    is (M"111") {
+      rBubbleCnt.payload := rBubbleCnt.payload - 1
+      //myBubbleCond := True
+    }
+    default {
+    }
+  }
   //--------
   cLink.up.driveFrom(myDownStmVec.head)(
     con=(node, myUpInp) => {

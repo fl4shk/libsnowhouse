@@ -2048,6 +2048,7 @@ object SnowHouseRiscv32PipeStageInstrDecode {
     //outp.myId.op.valid := False
     //outp.myId.op.payload := outp.myId.op.payload.getZero
     val mySplitOp = outp.myId.splitOp
+    mySplitOp.setToDefault()
 
     //outp.splitOp.setToDefault()
     //if (outp.splitOp.scoreboardOpCanBeOooIssued != null) {
@@ -2186,8 +2187,8 @@ object SnowHouseRiscv32PipeStageInstrDecode {
       //  || tempHaveBrCond
       //)
       //--------
-      val mySplitOp = outp.myId.splitOp
-      mySplitOp.setToDefault()
+      //val mySplitOp = outp.myId.splitOp
+      //mySplitOp.setToDefault()
 
       var found = false
       var didFirstPrint: Boolean = false
