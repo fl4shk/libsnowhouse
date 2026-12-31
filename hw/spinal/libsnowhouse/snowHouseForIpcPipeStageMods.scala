@@ -60,23 +60,14 @@ case class SnowHouseForIpcInstrFetchPayload(
   cfg: SnowHouseConfig
 ) extends Bundle {
   val myRegPcVec = (
-    //_haveInstrFetch
-    true
-  ) generate (
     Vec.fill(cfg.lowerMyFanoutRegPc)(
       UInt(cfg.mainAddrWidth bits)
     )
   )
   val myIbusSrc = (
-    //_haveInstrFetch
-    true
-  ) generate (
     UInt(cfg.subCfg.lcvIbusEtcCfg.loBusCfg.srcWidth bits)
   )
   val regPcSetItCnt = (
-    //_haveInstrFetch
-    true
-  ) generate (
     UInt(cfg.myPsIfRegPcSetItCntWidth bits)
   )
 }
@@ -86,9 +77,6 @@ case class SnowHouseForIpcInstrDecodePayload(
 ) extends Bundle {
   //--------
   //val regPcSetItCnt = (
-  //  //_haveInstrDecode
-  //  true
-  //) generate (
   //  Vec.fill(cfg.lowerMyFanoutMain)(
   //    UInt(
   //      //cfg.instrCntWidth bits
@@ -99,68 +87,49 @@ case class SnowHouseForIpcInstrDecodePayload(
   //)
   //--------
   //val splitOp = (
-  //  //_haveInstrDecode
-  //  true
-  //) generate (
   //  SnowHouseForIpcSplitOp(cfg=cfg)
   //)
 
   val op = (
-    //_haveInstrDecode
-    true
-  ) generate (
     // TODO: *maybe* support a new `splitOp` impl?
     Flow(UInt(log2Up(cfg.opInfoMap.size) bits))
   )
   //--------
   val imm = (
-    //_haveInstrDecode
-    true
-  ) generate (
     Vec.fill(cfg.lowerMyFanoutMain)(
       UInt(cfg.mainWidth bits)
     )
   )
   //--------
-  //val encInstr = (
-  //  //_haveInstrDecode
-  //  true
-  //) generate (
-  //  Vec.fill(cfg.optMaxNumWrGprs)(
-  //    UInt(cfg.instrMainWidth bits)
-  //  )
-  //)
+  val encInstr = (
+    cfg.exposeRegFileWriteDataToIo
+    || cfg.exposeRegFileWriteAddrToIo
+    || cfg.exposeRegFileWriteEnableToIo
+    || cfg.dbgExposeExtrasAtRegFileWrite
+  ) generate (
+    Vec.fill(cfg.optMaxNumWrGprs)(
+      UInt(cfg.instrMainWidth bits)
+    )
+  )
   //--------
   val rdGprIdxVec = (
-    //_haveInstrDecode
-    true
-  ) generate (
     Vec.fill(cfg.regFileCfg.modRdPortCnt)(
       UInt(log2Up(cfg.numGprs) bits)
     )
   )
   val wrGprIdxVec = (
-    //_haveInstrDecode
-    true
-  ) generate (
     Vec.fill(cfg.optMaxNumWrGprs)(
       UInt(log2Up(cfg.numGprs) bits)
     )
   )
   //--------
   val rdGprIsZeroVec = (
-    //_haveInstrDecode
-    true
-  ) generate (
     Vec.fill(cfg.regFileCfg.modRdPortCnt)(
       //UInt(log2Up(cfg.numGprs) bits)
       Bool()
     )
   )
   val wrGprIsZeroVec = (
-    //_haveInstrDecode
-    true
-  ) generate (
     Vec.fill(cfg.optMaxNumWrGprs)(
       //UInt(log2Up(cfg.numGprs) bits)
       Bool()
@@ -173,18 +142,12 @@ case class SnowHouseForIpcRegRenamePayload(
 ) extends Bundle {
   //--------
   val rdRenamedGprIdxVec = (
-    //_haveRegRename
-    true
-  ) generate (
     Vec.fill(cfg.regFileCfg.modRdPortCnt)(
       UInt(log2Up(cfg.numRenamedGprs) bits)
     )
   )
 
   val wrRenamedGprIdxVec = (
-    //_haveRegRename
-    true
-  ) generate (
     Vec.fill(cfg.optMaxNumWrGprs)(
       UInt(log2Up(cfg.numRenamedGprs) bits)
     )
@@ -203,27 +166,18 @@ case class SnowHouseForIpcPreFwdAndRegClaimPayload(
 ) extends Bundle {
   //--------
   val regPcPlus1Instr = (
-    //_havePreFwdAndRegClaim
-    true
-  ) generate (
     UInt(
       //cfg.mainWidth bits
       cfg.mainAddrWidth bits
     )
   )
   val regPcPlusInstrSize = (
-    //_havePreFwdAndRegClaim
-    true
-  ) generate (
     UInt(
       //cfg.mainWidth bits
       cfg.mainAddrWidth bits
     )
   )
   val regPcPlusImm = (
-    //_havePreFwdAndRegClaim
-    true
-  ) generate (
     UInt(
       //cfg.mainWidth bits
       cfg.mainAddrWidth bits
@@ -231,9 +185,6 @@ case class SnowHouseForIpcPreFwdAndRegClaimPayload(
   )
   //--------
   val rdGprFwdIdx = (
-    //_havePreFwdAndRegClaim
-    true
-  ) generate (
     Vec.fill(cfg.regFileCfg.modRdPortCnt)(
       UInt(log2Up(
         cfg.optForFmaxPsExFwdSize //+ 1
@@ -248,26 +199,17 @@ case class SnowHouseForIpcExecutePayload(
 ) extends Bundle {
   //--------
   val rdGprWord = (
-    //_haveExecute
-    true
-  ) generate (
     Vec.fill(cfg.regFileCfg.modRdPortCnt)(
       UInt(cfg.mainWidth bits)
     )
   )
   val wrGprWord = (
-    //_haveExecute
-    true
-  ) generate (
     Vec.fill(cfg.optMaxNumWrGprs)(
       UInt(cfg.mainWidth bits)
     )
   )
   //--------
   val myDbusSrc = (
-    //_haveExecute
-    true
-  ) generate (
     UInt(cfg.subCfg.lcvDbusEtcCfg.loBusCfg.srcWidth bits)
   )
   //--------
@@ -332,6 +274,21 @@ case class SnowHouseForIpcPayload(
     _haveRegRename
   ) generate (
     SnowHouseForIpcRegRenamePayload(cfg=cfg)
+  )
+  //--------
+  def rdPhysGprIdxVec = (
+    if (cfg.optRegRename) (
+      myRr.rdRenamedGprIdxVec
+    ) else (
+      myId.rdGprIdxVec
+    )
+  )
+  def wrPhysGprIdxVec = (
+    if (cfg.optRegRename) (
+      myRr.wrRenamedGprIdxVec
+    ) else (
+      myId.wrGprIdxVec
+    )
   )
   //--------
   // OooIssue
@@ -548,16 +505,23 @@ case class SnowHouseForIpcPipeStageInstrFetch(
   }
 
   val myDownStmVec = (
-    Vec.fill(cfg.optForIpcIfUntilIdNumStages)(
+    Vec.fill(cfg.optForIpcIbusDelayNumStages)(
       cloneOf(io.down)
     )
   )
 
+  //for (idx <- 1 until myDownStmVec.size) {
+  //  if (idx + 1 < myDownStmVec.size) {
+  //    myDownStmVec(idx) <-/< myDownStmVec(idx - 1)
+  //  } else {
+  //    io.down << myDownStmVec(idx)
+  //  }
+  //}
   for (idx <- 1 until myDownStmVec.size) {
     if (idx + 1 < myDownStmVec.size) {
       myDownStmVec(idx) <-/< myDownStmVec(idx - 1)
     } else {
-      io.down << myDownStmVec(idx)
+      io.down <-/< myDownStmVec(idx)
     }
   }
 
@@ -642,7 +606,13 @@ case class SnowHouseForIpcPipeStageInstrDecode(
 
   // TODO: multiple instructions in one cycle
   //def myInstr = outp.myId.encInstr.head
-  val myInstr = UInt(cfg.instrMainWidth bits)
+  val myInstr = (
+    if (outp.myId.encInstr != null) (
+      outp.myId.encInstr
+    ) else ( // if (outp.encInstr == null)
+      UInt(cfg.instrMainWidth bits)
+    )
+  )
 
   // TODO: *maybe* the `.throwWhen(...)` is unnecessary?
   myTempJoin.throwWhen(
@@ -654,8 +624,8 @@ case class SnowHouseForIpcPipeStageInstrDecode(
       myDownOutp := outp
     }
   )
-  val myDecodeArea = (
-    cfg.doForIpcInstrDecodeFunc(this)
+  val myDoInstrDecodeArea = (
+    cfg.forIpcDoInstrDecodeFunc(this)
   )
   //--------
 }

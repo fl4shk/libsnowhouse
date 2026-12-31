@@ -3868,7 +3868,7 @@ case class SnowHouseCpuConfig(
     //  )
     //),
     doInstrDecodeFunc=SnowHouseCpuPipeStageInstrDecode.apply,
-    doForIpcInstrDecodeFunc=SnowHouseCpuPipeStageInstrDecode.apply,
+    forIpcDoInstrDecodeFunc=SnowHouseCpuPipeStageInstrDecode.apply,
     optBranchPredictorKind=Some(
       //SnowHouseBranchPredictorKind.FwdNotTknBakTkn(
       //  //mainWidth=mainWidth,

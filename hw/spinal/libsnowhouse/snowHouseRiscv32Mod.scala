@@ -2709,7 +2709,7 @@ case class SnowHouseRiscv32Config(
       optForFmaxCfg
     ),
     doInstrDecodeFunc=SnowHouseRiscv32PipeStageInstrDecode.apply,
-    doForIpcInstrDecodeFunc=SnowHouseRiscv32PipeStageInstrDecode.apply,
+    forIpcDoInstrDecodeFunc=SnowHouseRiscv32PipeStageInstrDecode.apply,
     optBranchPredictorKind=Some(
       //SnowHouseBranchPredictorKind.FwdNotTknBakTkn(
       //  branchTgtBufSizeLog2=(

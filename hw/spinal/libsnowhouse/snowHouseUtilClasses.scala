@@ -760,23 +760,34 @@ case class SnowHouseForFmaxConfig(
   optForIpc: Boolean=(
     true,
   ),
-  optForIpcIfUntilIdNumStages: Int=(
+  optForIpcIbusDelayNumStages: Int=(
     2
   ),
+  optForIpcDbusDelayNumStages: Int=(
+    2
+  ),
+  //optForIpcExUntilWbNumStages: Int=(
+  //)
   optMaxNumWrGprs: Int=(
     1
   ),
 ) {
   if (!optForIpc) {
     require(
-      optForIpcIfUntilIdNumStages == 1
+      optForIpcIbusDelayNumStages == 1
+    )
+    require(
+      optForIpcDbusDelayNumStages == 1
     )
     require(
       optMaxNumWrGprs == 1
     )
   } else { // if (optForIpc)
     require(
-      optForIpcIfUntilIdNumStages >= 1
+      optForIpcIbusDelayNumStages >= 1
+    )
+    require(
+      optForIpcDbusDelayNumStages >= 1
     )
     require(
       optMaxNumWrGprs >= 1
@@ -864,7 +875,7 @@ case class SnowHouseConfig(
   //--------
   doInstrDecodeFunc: (SnowHousePipeStageInstrDecode) => Area,
   //doForFmaxInstrDecodeFunc: (SnowHouseForFmaxPipeStageInstrDecode) => Area,
-  doForIpcInstrDecodeFunc: (SnowHouseForIpcPipeStageInstrDecode) => Area,
+  forIpcDoInstrDecodeFunc: (SnowHouseForIpcPipeStageInstrDecode) => Area,
   optBranchPredictorKind: Option[SnowHouseBranchPredictorKind],
   //--------
   instrRamKind: Int,
@@ -931,10 +942,10 @@ case class SnowHouseConfig(
       }
     }
   )
-  val optForIpcIfUntilIdNumStages = (
+  val optForIpcIbusDelayNumStages = (
     optForFmaxCfg match {
       case Some(myForFmaxCfg) => {
-        myForFmaxCfg.optForIpcIfUntilIdNumStages
+        myForFmaxCfg.optForIpcIbusDelayNumStages
       }
       case None => {
         1
