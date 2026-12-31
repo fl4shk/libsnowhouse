@@ -10811,13 +10811,13 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
         gprIdxAddend=gprIdxAddend,
       )
     }
-    assert(
+    require(
       //opInfo.dstArr.size == 1 || opInfo.dstArr.size == 2
       opInfo.dstArr.size >= 1 && opInfo.dstArr.size <= 3,
       s"not yet implemented: "
       + s"opInfo(${opInfo}) index:${opInfoIdx}"
     )
-    assert(
+    require(
       opInfo.srcArr.size == 1
       || opInfo.srcArr.size == 2
       || opInfo.srcArr.size == 3
@@ -10888,7 +10888,7 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
                         nextLo := selRdMemWord(0)
                       }
                       case _ => {
-                        assert(
+                        require(
                           false,
                           s"not yet implemented: ${kind}"
                         )
@@ -10918,7 +10918,7 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
                     }
                   }
                   case _ => {
-                    assert(
+                    require(
                       false,
                       s"not yet implemented: "
                       + s"opInfo(${opInfo}) index:${opInfoIdx}"
@@ -10994,7 +10994,7 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
                         case AddrCalcKind.AtomicLlSc(
                           startSrcIdx
                         ) => {
-                          assert(
+                          require(
                             false
                           )
                           selRdMemWord(0)
@@ -11034,7 +11034,7 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
                             tempAddr + selRdMemWord(1)
                           )
                           case _ => {
-                            assert(
+                            require(
                               false,
                               s"invalid opInfo.srcArr.size: "
                               + s"opInfo(${opInfo}) "
@@ -11077,7 +11077,7 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
                   //  )
                   //}
                 //} else {
-                //  //assert(
+                //  //require(
                 //  //  false,
                 //  //  s"not yet implemented: "
                 //  //  + s"opInfo(${opInfo}) index:${opInfoIdx}"
@@ -11089,27 +11089,27 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
           case CpyOpKind.Cpyu => {
             //nextIndexReg := 0x0
             //io.opIsCpyNonJmpAlu := True
-            assert(
+            require(
               opInfo.dstArr.size == 1,
               s"not yet implemented: "
               + s"opInfo(${opInfo}) index:${opInfoIdx}"
             )
-            assert(
+            require(
               opInfo.srcArr.size == 1,
               s"not yet implemented: "
               + s"opInfo(${opInfo}) index:${opInfoIdx}"
             )
-            assert(
+            require(
               opInfo.cond == CondKind.Always,
               s"not yet implemented: "
               + s"opInfo(${opInfo}) index:${opInfoIdx}"
             )
-            assert(
+            require(
               opInfo.memAccess == MemAccessKind.NoMemAccess,
               s"not yet implemented: "
               + s"opInfo(${opInfo}) index:${opInfoIdx}"
             )
-            assert(
+            require(
               opInfo.addrCalc match {
                 case AddrCalcKind.AddReduce() => {
                   true
@@ -11136,7 +11136,7 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
           }
           case CpyOpKind.AtomicLl => {
             //nextIndexReg := 0x0
-            assert(
+            require(
               //opInfo.dstArr.size
               false,
               s"not yet implemented: "
@@ -11145,7 +11145,7 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
           }
           case CpyOpKind.AtomicSc => {
             //nextIndexReg := 0x0
-            assert(
+            require(
               //opInfo.dstArr.size
               false,
               s"not yet implemented: "
@@ -11154,7 +11154,7 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
           }
           case CpyOpKind.Jmp => {
             //nextIndexReg := 0x0
-            assert(
+            require(
               opInfo.dstArr.size == 1
               || (
                 opInfo.dstArr.size == 2
@@ -11167,7 +11167,7 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
               s"not yet implemented: "
               + s"opInfo(${opInfo}) index:${opInfoIdx}"
             )
-            assert(
+            require(
               opInfo.srcArr.size == 1
               || (
                 opInfo.dstArr.size == 2
@@ -11179,17 +11179,17 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
               s"not yet implemented: "
               + s"opInfo(${opInfo}) index:${opInfoIdx}"
             )
-            assert(
+            require(
               opInfo.cond == CondKind.Always,
               s"not yet implemented: "
               + s"opInfo(${opInfo}) index:${opInfoIdx}"
             )
-            assert(
+            require(
               opInfo.memAccess == MemAccessKind.NoMemAccess,
               s"not yet implemented: "
               + s"opInfo(${opInfo}) index:${opInfoIdx}"
             )
-            assert(
+            require(
               opInfo.addrCalc match {
                 case AddrCalcKind.AddReduce() => {
                   true
@@ -11213,12 +11213,12 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
                   current := False
                 })
                 if (opInfo.dstArr.size == 3) {
-                  assert(
+                  require(
                     opInfo.dstArr(2) == DstKind.Spr(SprKind.Ira),
                     s"not yet implemented: "
                     + s"opInfo(${opInfo}) index:${opInfoIdx}"
                   )
-                  assert(
+                  require(
                     opInfo.srcArr(0) == SrcKind.Spr(SprKind.Ids),
                     s"not yet implemented: "
                     + s"opInfo(${opInfo}) index:${opInfoIdx}"
@@ -11354,7 +11354,7 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
                   //  io.rIra
                   //)
                   // END: make sure
-                  assert(
+                  require(
                     opInfo.dstArr.size == 2,
                     s"not yet implemented: "
                     + s"opInfo(${opInfo}) index:${opInfoIdx}"
@@ -11366,14 +11366,14 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
                   }
                 }
                 case SrcKind.Spr(SprKind.Ids) => {
-                  assert(
+                  require(
                     opInfo.dstArr.size == 3,
                     s"not yet implemented: "
                     + s"opInfo(${opInfo}) index:${opInfoIdx}"
                   )
                 }
                 case _ => {
-                  assert(
+                  require(
                     false,
                     s"not yet implemented: "
                     + s"opInfo(${opInfo}) index:${opInfoIdx}"
@@ -11452,7 +11452,7 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
                     (io.rFlagZ) //init(False)
                   )
                 } else {
-                  assert(
+                  require(
                     opInfo.srcArr(0) == SrcKind.Gpr
                     && opInfo.srcArr(1) == SrcKind.Gpr,
                     s"not yet implemented: "
@@ -11562,7 +11562,7 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
                     (!io.rFlagZ) //init(False)
                   )
                 } else {
-                  assert(
+                  require(
                     opInfo.srcArr(0) == SrcKind.Gpr
                     && opInfo.srcArr(1) == SrcKind.Gpr,
                     s"not yet implemented: "
@@ -11718,7 +11718,7 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
                     //init(False)
                   )
                 } else {
-                  assert(
+                  require(
                     opInfo.srcArr(0) == SrcKind.Gpr
                     && opInfo.srcArr(1) == SrcKind.Gpr,
                     s"not yet implemented: "
@@ -11777,7 +11777,7 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
                     //init(False)
                   )
                 } else {
-                  assert(
+                  require(
                     opInfo.srcArr(0) == SrcKind.Gpr
                     && opInfo.srcArr(1) == SrcKind.Gpr,
                     s"not yet implemented: "
@@ -11823,7 +11823,7 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
                     //init(False)
                   )
                 } else {
-                  assert(
+                  require(
                     opInfo.srcArr(0) == SrcKind.Gpr
                     && opInfo.srcArr(1) == SrcKind.Gpr,
                     s"not yet implemented: "
@@ -11870,7 +11870,7 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
                     //init(False)
                   )
                 } else {
-                  assert(
+                  require(
                     opInfo.srcArr(0) == SrcKind.Gpr
                     && opInfo.srcArr(1) == SrcKind.Gpr,
                     s"not yet implemented: "
@@ -11916,7 +11916,7 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
                     //init(False)
                   )
                 } else {
-                  assert(
+                  require(
                     opInfo.srcArr(0) == SrcKind.Gpr
                     && opInfo.srcArr(1) == SrcKind.Gpr,
                     s"not yet implemented: "
@@ -11962,7 +11962,7 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
                     //init(False)
                   )
                 } else {
-                  assert(
+                  require(
                     opInfo.srcArr(0) == SrcKind.Gpr
                     && opInfo.srcArr(1) == SrcKind.Gpr,
                     s"not yet implemented: "
@@ -12008,7 +12008,7 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
                     //init(False)
                   )
                 } else {
-                  assert(
+                  require(
                     opInfo.srcArr(0) == SrcKind.Gpr
                     && opInfo.srcArr(1) == SrcKind.Gpr,
                     s"not yet implemented: "
@@ -12054,7 +12054,7 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
                     //init(False)
                   )
                 } else {
-                  assert(
+                  require(
                     opInfo.srcArr(0) == SrcKind.Gpr
                     && opInfo.srcArr(1) == SrcKind.Gpr,
                     s"not yet implemented: "
@@ -12091,7 +12091,7 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
                   //  item := False
                   //})
                 }
-                assert(
+                require(
                   opInfo.srcArr(0) == SrcKind.Gpr,
                   s"not yet implemented: "
                   + s"opInfo(${opInfo}) index:${opInfoIdx}"
@@ -12111,7 +12111,7 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
                   //  item := False
                   //})
                 }
-                assert(
+                require(
                   opInfo.srcArr(0) == SrcKind.Gpr,
                   s"not yet implemented: "
                   + s"opInfo(${opInfo}) index:${opInfoIdx}"
@@ -12123,7 +12123,7 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
                 )
               }
               case _ => {
-                assert(
+                require(
                   false,
                   "not yet implemented"
                 )
@@ -12135,17 +12135,17 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
       case OpSelect.Alu => {
         //io.opIsCpyNonJmpAlu := True
         //io.shiftModMemWord := 0x0
-        assert(
+        require(
           opInfo.cond == CondKind.Always,
           s"not yet implemented: "
           + s"opInfo(${opInfo}) index:${opInfoIdx}"
         )
-        assert(
+        require(
           opInfo.memAccess == MemAccessKind.NoMemAccess,
           s"not yet implemented: "
           + s"opInfo(${opInfo}) index:${opInfoIdx}"
         )
-        assert(
+        require(
           opInfo.addrCalc match {
             case AddrCalcKind.AddReduce() => {
               true
@@ -12283,7 +12283,7 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
                     //})
                   }
                   case _ => {
-                    assert(
+                    require(
                       false,
                       s"not yet implemented: ${kind}"
                     )
@@ -12415,17 +12415,17 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
         //})
         //io.aluModMemWordValid.foreach(_ := False)
         //io.aluOp := LcvAluDel1InpOpEnum.ZERO
-        assert(
+        require(
           opInfo.cond == CondKind.Always,
           s"not yet implemented: "
           + s"opInfo(${opInfo}) index:${opInfoIdx}"
         )
-        assert(
+        require(
           opInfo.memAccess == MemAccessKind.NoMemAccess,
           s"not yet implemented: "
           + s"opInfo(${opInfo}) index:${opInfoIdx}"
         )
-        assert(
+        require(
           opInfo.addrCalc match {
             case AddrCalcKind.AddReduce() => {
               true
@@ -12526,7 +12526,7 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
                       case HiddenRegKind.DontCare => {
                       }
                       case _ => {
-                        assert(
+                        require(
                           false,
                           s"not yet implemented: "
                           + s"opInfo(${opInfo}) index:${opInfoIdx}"
@@ -12557,7 +12557,7 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
                         nextIe := tempDst(0)
                       }
                       case _ => {
-                        assert(
+                        require(
                           false,
                           s"not yet implemented: "
                           + s"opInfo(${opInfo}) index:${opInfoIdx}"
@@ -12566,7 +12566,7 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
                     }
                   }
                   case _ => {
-                    assert(
+                    require(
                       false,
                       s"not yet implemented: "
                       + s"opInfo(${opInfo}) index:${opInfoIdx}"
@@ -12581,17 +12581,17 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
         //  True
         //  //False
         //)
-        assert(
+        require(
           opInfo.cond == CondKind.Always,
           s"not yet implemented: "
           + s"opInfo(${opInfo}) index:${opInfoIdx}"
         )
-        assert(
+        require(
           opInfo.memAccess == MemAccessKind.NoMemAccess,
           s"not yet implemented: "
           + s"opInfo(${opInfo}) index:${opInfoIdx}"
         )
-        assert(
+        require(
           opInfo.addrCalc match {
             case AddrCalcKind.AddReduce() => {
               true

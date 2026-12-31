@@ -913,17 +913,14 @@ case class SnowHouseConfig(
   optFormal: Boolean=false,
 ) {
   val optForFmax = (optForFmaxCfg != None)
+  //val optForIpcHavePsWbMultiCycleStall = (
+  //  multiCycleOpInfoMap.size > 0
+  //)
   val optForIpc = (
     optForFmaxCfg match {
       case Some(myForFmaxCfg) => {
         val temp = myForFmaxCfg.optForIpc
         if (temp) {
-          require(
-            useLcvInstrBus
-          )
-          require(
-            useLcvDataBus
-          )
         }
         temp
       }
@@ -1866,10 +1863,14 @@ case class SnowHouseConfig(
   val havePsWbMultiCycleStall = (
     //optForFmax
     //false
-    optScoreboard
-    && multiCycleOpInfoMap.size > 0
-    //&& havePsExStall
-    && optForFmaxCfg.get.optScoreboardMultiCycleOpIsNonFwd
+    if (optForIpc) (
+      multiCycleOpInfoMap.size > 0
+    ) else ( // if (!optForIpc)
+      optScoreboard
+      && multiCycleOpInfoMap.size > 0
+      //&& havePsExStall
+      && optForFmaxCfg.get.optScoreboardMultiCycleOpIsNonFwd
+    )
   )
   val havePsMemStall = (
     memAccOpInfoMap.size > 0
@@ -1968,6 +1969,18 @@ case class SnowHouseConfig(
     //  s"final `result`: ${result}" 
     //)
     result
+  }
+  if (optForIpc) {
+    require(
+      useLcvInstrBus
+    )
+    require(
+      useLcvDataBus
+    )
+    require(
+      havePsWbMultiCycleStall
+      //optForIpcHavePsWbMultiCycleStall
+    )
   }
 }
 
