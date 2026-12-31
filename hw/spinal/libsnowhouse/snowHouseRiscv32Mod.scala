@@ -2411,59 +2411,6 @@ object SnowHouseRiscv32PipeStageInstrDecode {
                   found = true
                 }
               }
-              //for (
-              //  ((_, aluOpInfo), aluOpInfoIdx)
-              //  <- cfg.aluOpInfoMap.view.zipWithIndex
-              //) {
-              //  if (
-              //    //opInfo == aluOpInfo
-              //    //someOp == aluOpTuple
-              //    aluOpInfo == opInfo
-              //  ) {
-              //    //println(
-              //    //  s"aluOp: " //"${opInfoIdx} -> ${aluOpInfoIdx} "
-              //    //  + s"${someOp._3} // ${cpyCpyuiAluNonShiftOpInfoIdx}"
-              //    //)
-              //    aluOpInfo.aluOp.get match {
-              //      case AluOpKind.LcvAlu(aluOp) => {
-              //        outp.aluOp := aluOp
-              //        aluOpInfo.srcArr(1) match {
-              //          case SrcKind.Gpr => {
-              //            outp.aluInpBIsImm := False
-              //          }
-              //          case SrcKind.Imm() => {
-              //            outp.aluInpBIsImm := True
-              //          }
-              //          case _ => {
-              //            assert(
-              //              false,
-              //              "eek!"
-              //            )
-              //          }
-              //        }
-              //      }
-              //      case _ => {
-              //      }
-              //    }
-              //    found = true
-              //  }
-              //}
-              //for (
-              //  ((_, aluShiftOpInfo), aluShiftOpInfoIdx)
-              //  <- cfg.aluShiftOpInfoMap.view.zipWithIndex
-              //) {
-              //  if (
-              //    //opInfo == aluShiftOpInfo
-              //    //someOp == aluShiftOpTuple
-              //    aluShiftOpInfo == opInfo
-              //  ) {
-              //    println(
-              //      s"aluShiftOp: " //"${opInfoIdx} -> ${aluShiftOpInfoIdx} "
-              //      + s"${someOp._3} // ${cpyCpyuiAluNonShiftOpInfoIdx}"
-              //    )
-              //    found = true
-              //  }
-              //}
             }
           }
           for (

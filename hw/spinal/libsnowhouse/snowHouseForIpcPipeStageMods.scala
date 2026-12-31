@@ -735,7 +735,7 @@ case class SnowHouseForIpcPipeStageInstrDecode(
   )
 
   val myFindFirst1Vec = Vec(myFindFirstMap.map(_._1))
-  val myFindFirst2Vec = Vec(myFindFirstMap.map(_._1))
+  val myFindFirst2Vec = Vec(myFindFirstMap.map(_._2))
 
   //--------
   cLink.up.driveFrom(myDownStmVec.head)(
