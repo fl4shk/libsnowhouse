@@ -145,6 +145,19 @@ case class SnowHouseForIpcInstrDecodePayload(
       Bool()
     )
   )
+
+  val rdGprIsNonZeroVec = (
+    Vec.fill(cfg.regFileCfg.modRdPortCnt)(
+      //UInt(log2Up(cfg.numGprs) bits)
+      Bool()
+    )
+  )
+  val wrGprIsNonZeroVec = (
+    Vec.fill(cfg.optMaxNumWrGprs)(
+      //UInt(log2Up(cfg.numGprs) bits)
+      Bool()
+    )
+  )
 }
 
 case class SnowHouseForIpcRegRenamePayload(
@@ -210,7 +223,7 @@ case class SnowHouseForIpcExecutePayload(
   //--------
   val wrGprWord = (
     Vec.fill(cfg.optMaxNumWrGprs)(
-      UInt(cfg.mainWidth bits)
+      Flow(UInt(cfg.mainWidth bits))
     )
   )
   //--------
@@ -235,7 +248,7 @@ case class SnowHouseForIpcWriteBackPayload(
 
   val wrGprWord = (
     Vec.fill(cfg.optMaxNumWrGprs)(
-      UInt(cfg.mainWidth bits)
+      Flow(UInt(cfg.mainWidth bits))
     )
   )
   //--------
@@ -1011,36 +1024,177 @@ case class SnowHouseForIpcPipeStageExecute(
   def up = cLink.up
   def down = cLink.down
   //--------
-  def setOutpWordMain(
+  val inp = cloneOf(io.up.payload)
+  val outp = cloneOf(io.down.payload)
+  inp := RegNext(inp, init=inp.getZero)
+
+  outp := RegNext(outp, init=outp.getZero)
+  //outp.myEx := RegNext(outp.myEx, init=outp.myEx.getZero)
+  //outp.myEx := outp.myEx.getZero
+
+  when (
+    up.isValid
+  ) {
+    inp := up(pInp)
+    //outp.myIf := inp.myIf
+    //outp.myId := inp.myId
+    outp.assignSharedFields(inp)
+  }
+
+  val myRdGprWord = cloneOf(inp.myRegRead.rdGprWord)
+  val myShouldIgnoreInstr = Bool()
+  myShouldIgnoreInstr := (
+    RegNext(myShouldIgnoreInstr, init=False)
+  )
+  val myTempDownIsReadyMost = (
+    down.isReady
+  )
+
+  outp.myEx.wrGprWord.head.valid := (
+    //True
+    inp.myId.wrGprIsNonZeroVec.head
+  )
+
+  def selRdInpWord(
+    opInfo: OpInfo,
+    idx: Int,
+  ): UInt = {
+    def innerFunc(
+      idx: Int,
+    ) = {
+      if (idx < 0) {
+        require(
+          false,
+          s"eek! idx:${idx}"
+        )
+        myRdGprWord(0).getZero
+      } else {
+        val tempIdx = idx
+        opInfo.srcArr(tempIdx) match {
+          case SrcKind.Gpr => {
+            val zdx = opInfo.myRdMemWordIdxMap.get(tempIdx)
+            require(
+              zdx != None,
+              s"eek! ${opInfo.myRdMemWordIdxMap} ${tempIdx}"
+            )
+
+            myRdGprWord(zdx.get)
+          }
+          case SrcKind.Pc => {
+            //regPc
+            inp.myIf.myRegPcVec.head
+          }
+          //case SrcKind.Spr(kind) => {
+          //  require(
+          //    false,
+          //    "Not yet implemented"
+          //  )
+          //  //kind match {
+          //  //  case SprKind.AluFlags => {
+          //  //    rAluFlags
+          //  //  }
+          //  //  case SprKind.Ids => {
+          //  //    rIds
+          //  //  }
+          //  //  case SprKind.Ira => {
+          //  //    rIra
+          //  //  }
+          //  //  case SprKind.Ie => {
+          //  //    Cat(rIe).asUInt.resized
+          //  //  }
+          //  //  case SprKind.Ity => {
+          //  //    rIty
+          //  //  }
+          //  //  case SprKind.Sty => {
+          //  //    rSty
+          //  //  }
+          //  //  case SprKind.Hi => {
+          //  //    rHi
+          //  //  }
+          //  //  case SprKind.Lo => {
+          //  //    rLo
+          //  //  }
+          //  //  case _ => {
+          //  //    assert(
+          //  //      false,
+          //  //      s"not yet implemented"
+          //  //      + s"opInfo(${opInfo} ${opInfo.select}) "
+          //  //      + s"${opInfo.srcArr(idx)}"
+          //  //    )
+          //  //    U(s"${cfg.mainWidth}'d0")
+          //  //  }
+          //  //}
+          //}
+          //case SrcKind.HiddenReg(kind) => {
+          //  require(
+          //    false,
+          //    "Not yet implemented"
+          //  )
+          //  //kind match {
+          //  //  case HiddenRegKind.IndexReg => {
+          //  //    rIndexReg
+          //  //  }
+          //  //  case HiddenRegKind.MulHiOutp => {
+          //  //    rMulHiOutp
+          //  //  }
+          //  //  case HiddenRegKind.DivHiOutp => {
+          //  //    rDivHiOutp
+          //  //  }
+          //  //  case HiddenRegKind.ModHiOutp => {
+          //  //    rModHiOutp
+          //  //  }
+          //  //}
+          //}
+          case SrcKind.Imm(/*isSImm*/) => {
+            //imm(0)
+            inp.myId.imm.head
+          }
+          case _ => {
+            require(
+              false,
+              s"not yet implemented"
+              + s"opInfo(${opInfo} ${opInfo.select}) "
+              + s"${opInfo.srcArr(idx)}"
+            )
+            U(s"${cfg.mainWidth}'d0")
+          }
+        }
+      }
+    }
+    val ret = innerFunc(idx=idx)
+    ret
+  }
+
+  def setWrOutpWordMain(
     opInfo: OpInfo,
     opInfoIdx: Int,
-    fullOpInfoIdx: Option[Int]=None,
-    isSingleWriteToIds: Boolean=false,
+    //fullOpInfoIdx: Option[Int]=None,
+    //isSingleWriteToIds: Boolean=false,
   ): Unit = {
-    //def selRdMemWord(
+    //def selRdInpWord(
     //  srcArrIdx: Int,
     //  gprIdxAddend: Int=0,
     //): UInt = {
-    //  io.selRdMemWord(
+    //  io.selRdInpWord(
     //    opInfo=opInfo,
     //    idx=srcArrIdx,
     //    gprIdxAddend=gprIdxAddend,
     //  )
     //}
-    //require(
-    //  //opInfo.dstArr.size == 1 || opInfo.dstArr.size == 2
-    //  opInfo.dstArr.size >= 1 && opInfo.dstArr.size <= 3,
-    //  s"not yet implemented: "
-    //  + s"opInfo(${opInfo}) index:${opInfoIdx}"
-    //)
-    //require(
-    //  opInfo.srcArr.size == 1
-    //  || opInfo.srcArr.size == 2
-    //  || opInfo.srcArr.size == 3
-    //  || opInfo.srcArr.size == 4,
-    //  s"not yet implemented: "
-    //  + s"opInfo(${opInfo}) index:${opInfoIdx}"
-    //)
+    require(
+      //opInfo.dstArr.size == 1 || opInfo.dstArr.size == 2
+      opInfo.dstArr.size >= 1 && opInfo.dstArr.size <= 3,
+      s"not yet implemented: "
+      + s"opInfo(${opInfo}) index:${opInfoIdx}"
+    )
+    require(
+      opInfo.srcArr.size == 1
+      || opInfo.srcArr.size == 2
+      || opInfo.srcArr.size == 3
+      || opInfo.srcArr.size == 4,
+      s"not yet implemented: "
+      + s"opInfo(${opInfo}) index:${opInfoIdx}"
+    )
     //opInfo.select match {
     //  case OpSelect.Cpy => {
     //    //io.aluModMemWordValid.foreach(_ := False)
@@ -1069,7 +1223,7 @@ case class SnowHouseForIpcPipeStageExecute(
     //            )
     //            opInfo.dstArr(0) match {
     //              case DstKind.Gpr => {
-    //                io.modMemWord(0) := selRdMemWord(0)
+    //                io.modMemWord(0) := selRdInpWord(0)
     //              }
     //              case DstKind.Spr(kind) => {
     //                io.modMemWordValid.foreach(current => {
@@ -1080,28 +1234,28 @@ case class SnowHouseForIpcPipeStageExecute(
     //                //})
     //                kind match {
     //                  case SprKind.AluFlags => {
-    //                    nextAluFlags := selRdMemWord(0)
+    //                    nextAluFlags := selRdInpWord(0)
     //                  }
     //                  case SprKind.Ids => {
-    //                    nextIds := selRdMemWord(0)
+    //                    nextIds := selRdInpWord(0)
     //                  }
     //                  case SprKind.Ira => {
-    //                    nextIra := selRdMemWord(0)
+    //                    nextIra := selRdInpWord(0)
     //                  }
     //                  case SprKind.Ie => {
-    //                    nextIe := selRdMemWord(0)(0)
+    //                    nextIe := selRdInpWord(0)(0)
     //                  }
     //                  case SprKind.Ity => {
-    //                    nextIty := selRdMemWord(0)
+    //                    nextIty := selRdInpWord(0)
     //                  }
     //                  case SprKind.Sty => {
-    //                    nextSty := selRdMemWord(0)
+    //                    nextSty := selRdInpWord(0)
     //                  }
     //                  case SprKind.Hi => {
-    //                    nextHi := selRdMemWord(0)
+    //                    nextHi := selRdInpWord(0)
     //                  }
     //                  case SprKind.Lo => {
-    //                    nextLo := selRdMemWord(0)
+    //                    nextLo := selRdInpWord(0)
     //                  }
     //                  case _ => {
     //                    require(
@@ -1120,16 +1274,16 @@ case class SnowHouseForIpcPipeStageExecute(
     //                //})
     //                kind match {
     //                  case HiddenRegKind.IndexReg => {
-    //                    //nextIndexReg := selRdMemWord(0)
+    //                    //nextIndexReg := selRdInpWord(0)
     //                  }
     //                  case HiddenRegKind.MulHiOutp => {
-    //                    nextMulHiOutp := selRdMemWord(0)
+    //                    nextMulHiOutp := selRdInpWord(0)
     //                  }
     //                  case HiddenRegKind.DivHiOutp => {
-    //                    nextDivHiOutp := selRdMemWord(0)
+    //                    nextDivHiOutp := selRdInpWord(0)
     //                  }
     //                  case HiddenRegKind.ModHiOutp => {
-    //                    nextModHiOutp := selRdMemWord(0)
+    //                    nextModHiOutp := selRdInpWord(0)
     //                  }
     //                }
     //              }
@@ -1178,7 +1332,7 @@ case class SnowHouseForIpcPipeStageExecute(
     //                //    current := False
     //                //  })
     //                //}
-    //                io.modMemWord(0) := selRdMemWord(0, 1)
+    //                io.modMemWord(0) := selRdInpWord(0, 1)
     //              }
 
     //              //val tempSubKind = (
@@ -1213,14 +1367,14 @@ case class SnowHouseForIpcPipeStageExecute(
     //                      require(
     //                        false
     //                      )
-    //                      selRdMemWord(0)
+    //                      selRdInpWord(0)
     //                    }
     //                    case AddrCalcKind.AddReduce(
     //                    ) => (
-    //                      selRdMemWord(0)
+    //                      selRdInpWord(0)
     //                    )
     //                    case kind: AddrCalcKind.LslThenMaybeAdd => (
-    //                      selRdMemWord(0)
+    //                      selRdInpWord(0)
     //                      << kind.options.lslAmount.get
     //                    )
     //                  }
@@ -1247,7 +1401,7 @@ case class SnowHouseForIpcPipeStageExecute(
     //                        tempAddr
     //                      )
     //                      case 2 => (
-    //                        tempAddr + selRdMemWord(1)
+    //                        tempAddr + selRdInpWord(1)
     //                      )
     //                      case _ => {
     //                        require(
@@ -1340,12 +1494,12 @@ case class SnowHouseForIpcPipeStageExecute(
     //        io.modMemWord(0)(
     //          cfg.mainWidth - 1 downto (cfg.mainWidth >> 1)
     //        ) := (
-    //          selRdMemWord(1)((cfg.mainWidth >> 1) - 1 downto 0)
+    //          selRdInpWord(1)((cfg.mainWidth >> 1) - 1 downto 0)
     //        )
     //        io.modMemWord(0)(
     //          (cfg.mainWidth >> 1) - 1 downto 0
     //        ) := (
-    //          selRdMemWord(0)(
+    //          selRdInpWord(0)(
     //            (cfg.mainWidth >> 1) - 1 downto 0
     //          )
     //        )
@@ -2379,8 +2533,8 @@ case class SnowHouseForIpcPipeStageExecute(
     //      case AluOpKind.Add => {
     //        val myBinop = AluOpKind.Add.binopFunc(
     //          cfg=cfg,
-    //          left=selRdMemWord(0),
-    //          right=selRdMemWord(1),
+    //          left=selRdInpWord(0),
+    //          right=selRdInpWord(1),
     //          carry=(
     //            if (cfg.myHaveAluFlags) (
     //              io.rFlagC
@@ -2528,15 +2682,15 @@ case class SnowHouseForIpcPipeStageExecute(
     //          ) {
     //            myBinop.main
     //          } else {
-    //            selRdMemWord(0).getZero
+    //            selRdInpWord(0).getZero
     //          }
     //        )
     //      }
     //      case AluOpKind.Sub => {
     //        val myBinop = AluOpKind.Sub.binopFunc(
     //          cfg=cfg,
-    //          left=selRdMemWord(0),
-    //          right=selRdMemWord(1),
+    //          left=selRdInpWord(0),
+    //          right=selRdInpWord(1),
     //          carry=(
     //            if (cfg.myHaveAluFlags) (
     //              io.rFlagC
@@ -2559,7 +2713,7 @@ case class SnowHouseForIpcPipeStageExecute(
     //          ) {
     //            myBinop.main
     //          } else {
-    //            selRdMemWord(0).getZero
+    //            selRdInpWord(0).getZero
     //          }
     //        )
     //        //nextIndexReg := 0x0
@@ -2572,8 +2726,8 @@ case class SnowHouseForIpcPipeStageExecute(
     //        //  when (io.upIsValid) {
     //        //    //if (idx == 0) {
     //        //    //  io.aluOp := aluOp
-    //        //    //  io.aluInpA := selRdMemWord(0).asSInt
-    //        //    //  io.aluInpB := selRdMemWord(1).asSInt
+    //        //    //  io.aluInpA := selRdInpWord(0).asSInt
+    //        //    //  io.aluInpB := selRdInpWord(1).asSInt
     //        //    //}
     //        //    io.aluModMemWordValid(idx) := (
     //        //      getTempModMemWordValid(idx)
@@ -2599,8 +2753,8 @@ case class SnowHouseForIpcPipeStageExecute(
     //      case op => {
     //        val binop = op.binopFunc(
     //          cfg=cfg,
-    //          left=selRdMemWord(0),
-    //          right=selRdMemWord(1),
+    //          left=selRdInpWord(0),
+    //          right=selRdInpWord(1),
     //          carry=(
     //            if (cfg.myHaveAluFlags) (
     //              io.rFlagC
@@ -2657,8 +2811,8 @@ case class SnowHouseForIpcPipeStageExecute(
     //      case op => {
     //        val binop = op.binopFunc(
     //          cfg=cfg,
-    //          left=selRdMemWord(0),
-    //          right=selRdMemWord(1),
+    //          left=selRdInpWord(0),
+    //          right=selRdInpWord(1),
     //          carry=(
     //            if (cfg.myHaveAluFlags) (
     //              io.rFlagC
@@ -2823,29 +2977,55 @@ case class SnowHouseForIpcPipeStageExecute(
     //}
   }
 
-  val inp = cloneOf(io.up.payload)
-  val outp = cloneOf(io.down.payload)
-  inp := RegNext(inp, init=inp.getZero)
-
-  inp := up(pInp)
-  outp := RegNext(outp, init=outp.getZero)
-  //outp.myEx := RegNext(outp.myEx, init=outp.myEx.getZero)
-  //outp.myEx := outp.myEx.getZero
-
-  when (
-    up.isValid
-  ) {
-    //outp.myIf := inp.myIf
-    //outp.myId := inp.myId
-    outp.assignSharedFields(inp)
-  }
-
   switch (
     (
       up.isValid
       && !inp.bubble
     )
+    ## inp.myId.splitOp.cpyCpyuiAluNonShiftOp
   ) {
+    for (
+      ((_, opInfo), idx)
+      <- cfg.cpyCpyuiAluNonShiftOpInfoMap.view.zipWithIndex
+    ) {
+      is (
+        (1 << outp.myId.splitOp.cpyCpyuiAluNonShiftOp.getWidth)
+        | idx
+        //new MaskedLiteral(
+        //  value=(
+        //    (1 << idx)
+        //  ),
+        //  careAbout=(
+        //    (1 << idx)
+        //    | ((1 << idx) - 1)
+        //  ),
+        //  width=(
+        //    cfg.cpyCpyuiAluNonShiftOpInfoMap.size + 1
+        //  )
+        //)
+      ) {
+        setWrOutpWordMain(
+          opInfo=opInfo,
+          opInfoIdx=idx,
+        )
+        //io.shiftModMemWord := 0x0
+      }
+    }
+    default {
+    }
+  }
+
+  when (io.setPc.fire) {
+    myShouldIgnoreInstr := True
+  }
+
+  when (
+    up.isValid
+    && myTempDownIsReadyMost
+    && RegNext(myShouldIgnoreInstr, init=False)
+    && inp.myIf.regPcSetItCnt.lsb
+  ) {
+    myShouldIgnoreInstr := False
   }
   //--------
   cLink.up.driveFrom(io.up)(

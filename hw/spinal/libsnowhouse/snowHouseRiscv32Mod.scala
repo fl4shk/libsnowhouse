@@ -2033,10 +2033,16 @@ object SnowHouseRiscv32PipeStageInstrDecode {
       outp.myId.rdGprIsZeroVec(idx) := (
         outp.myId.rdGprIdxVec(idx) === 0x0
       )
+      outp.myId.rdGprIsNonZeroVec(idx) := (
+        outp.myId.rdGprIdxVec(idx) =/= 0x0
+      )
     }
     for (idx <- 0 until cfg.optMaxNumWrGprs) {
       outp.myId.wrGprIsZeroVec(idx) := (
-        outp.myId.rdGprIdxVec(idx) === 0x0
+        outp.myId.wrGprIdxVec(idx) === 0x0
+      )
+      outp.myId.wrGprIsNonZeroVec(idx) := (
+        outp.myId.wrGprIdxVec(idx) =/= 0x0
       )
     }
 

@@ -1981,6 +1981,9 @@ case class SnowHouseConfig(
       havePsWbMultiCycleStall
       //optForIpcHavePsWbMultiCycleStall
     )
+    require(
+      !allAluOpsUseLcvAluDel1
+    )
   }
 }
 
