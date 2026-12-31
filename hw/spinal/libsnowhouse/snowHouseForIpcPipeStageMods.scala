@@ -75,6 +75,9 @@ case class SnowHouseForIpcInstrFetchPayload(
 case class SnowHouseForIpcInstrDecodePayload(
   cfg: SnowHouseConfig
 ) extends Bundle {
+  require(
+    cfg.optForIpc
+  )
   //--------
   //val regPcSetItCnt = (
   //  Vec.fill(cfg.lowerMyFanoutMain)(
@@ -86,14 +89,21 @@ case class SnowHouseForIpcInstrDecodePayload(
   //  )
   //)
   //--------
-  //val splitOp = (
-  //  SnowHouseForIpcSplitOp(cfg=cfg)
+  val decodeExt = (
+    Vec.fill(1)(
+      SnowHouseDecodeExt(cfg=cfg)
+    )
+  )
+  val splitOp = (
+    SnowHouseSplitOp(cfg=cfg)
+  )
+
+  //val op = (
+  //  // TODO: *maybe* support a new `splitOp` impl?
+  //  Flow(UInt(log2Up(cfg.opInfoMap.size) bits))
   //)
 
-  val op = (
-    // TODO: *maybe* support a new `splitOp` impl?
-    Flow(UInt(log2Up(cfg.opInfoMap.size) bits))
-  )
+  val opIsNonFwd = Bool()
   //--------
   val imm = (
     Vec.fill(cfg.lowerMyFanoutMain)(
@@ -510,13 +520,6 @@ case class SnowHouseForIpcPipeStageInstrFetch(
     )
   )
 
-  //for (idx <- 1 until myDownStmVec.size) {
-  //  if (idx + 1 < myDownStmVec.size) {
-  //    myDownStmVec(idx) <-/< myDownStmVec(idx - 1)
-  //  } else {
-  //    io.down << myDownStmVec(idx)
-  //  }
-  //}
   for (idx <- 1 until myDownStmVec.size) {
     if (idx + 1 < myDownStmVec.size) {
       myDownStmVec(idx) <-/< myDownStmVec(idx - 1)
@@ -590,8 +593,13 @@ case class SnowHouseForIpcPipeStageInstrDecode(
   //--------
   val io = SnowHouseForIpcPipeStageInstrDecodeIo(cfg=cfg)
   //--------
-  val myDownStm = cloneOf(io.down)
-  io.down <-/< myDownStm
+  val myBubbleCond = Bool()
+
+  val myDownStmVec = Vec.fill(2)(
+    cloneOf(io.down)
+  )
+  //io.down <-/< myDownStmVec.last
+  io.down << myDownStmVec.last
   //--------
   val myTempJoin = StreamJoin(
     //myDownStm,
@@ -617,9 +625,18 @@ case class SnowHouseForIpcPipeStageInstrDecode(
   // TODO: *maybe* the `.throwWhen(...)` is unnecessary?
   myTempJoin.throwWhen(
     myTempJoin._1.myIf.myIbusSrc =/= myTempJoin._2.src
-  ).translateInto(myDownStm)(
+  ).translateInto(myDownStmVec.head)(
     dataAssignment=(myDownOutp, myJoinInp) => {
       outp.myIf := myJoinInp._1.myIf
+
+      outp.myId.splitOp.opIsNonFwd := (
+        if (cfg.havePsWbMultiCycleStall) (
+          outp.myId.splitOp.opIsMultiCycle
+          || outp.myId.splitOp.opIsMemAccess
+        ) else (
+          outp.myId.splitOp.opIsMemAccess
+        )
+      )
       myInstr := myJoinInp._2.data
       myDownOutp := outp
     }
@@ -627,6 +644,113 @@ case class SnowHouseForIpcPipeStageInstrDecode(
   val myDoInstrDecodeArea = (
     cfg.forIpcDoInstrDecodeFunc(this)
   )
+  //--------
+  //val myBubbleArbStm = (
+  //  StreamArbiterFactory.lowerFirst.noLock.on(
+  //    Vec(
+  //      myBubbleStm,
+  //      myDownStmVec.head,
+  //    )
+  //  )
+  //)
+  //--------
+  val linkArr = PipeHelper.mkLinkArr()
+  val pInp = Payload(cloneOf(io.down.payload))
+  val pOutp = Payload(cloneOf(io.down.payload))
+  val cLink = CtrlLink()
+  val sLink = StageLink(
+    up=cLink.down,
+    down={
+      val temp = Node()
+      temp.setName("sLink_down")
+      temp
+    }
+  )
+  val s2mLink = S2MLink(
+    up=sLink.down,
+    down={
+      val temp = Node()
+      temp.setName("s2mLink_down")
+      temp
+    }
+  )
+  linkArr += cLink
+  linkArr += sLink
+  linkArr += s2mLink
+  //--------
+  def up = cLink.up
+  def down = cLink.down
+  //--------
+  //val upPayload = up(pInp)
+  val upPayload = Vec.fill(2)(
+    cloneOf(io.down.payload)
+  )
+  upPayload(0) := up(pInp)
+  upPayload(1) := RegNext(upPayload(1), init=upPayload(1).getZero)
+  when (up.isValid) {
+    upPayload(1) := upPayload(0)
+  }
+  cLink.duplicateWhen(myBubbleCond)
+
+  down(pOutp) := upPayload(1)
+  down(pOutp).bubble.allowOverride
+  down(pOutp).bubble := myBubbleCond
+
+  case class MyTempOpIsNonFwd(
+  ) extends Bundle {
+    //--------
+    val opIsNonFwd = Bool()
+    //--------
+    // TODO: support multiple instructions completing per cycle
+    // TODO: support register renaming
+    val wrGprIdxVec = (
+      Vec.fill(cfg.optMaxNumWrGprs)(
+        UInt(log2Up(cfg.numGprs) bits)
+      )
+    )
+    //--------
+  }
+
+  val myHistTempOpIsNonFwd = {
+    val temp = MyTempOpIsNonFwd()
+    //temp.opIsNonFwd := upPayload(1).myId.opIsNonFwd
+    temp.wrGprIdxVec := upPayload(1).myId.wrGprIdxVec
+
+    History(
+      that=temp,
+      length=cfg.optForFmaxPsExFwdSize,
+      when=down.isFiring,
+      init=temp.getZero,
+    )
+  }
+
+  val myFindFirstMap = (
+    upPayload(1).myId.rdGprIdxVec.zipWithIndex.map{
+      case (myRdGprIdx, idx) => {
+        myHistTempOpIsNonFwd.sFindFirst(item => (
+          myRdGprIdx === item.wrGprIdxVec.head
+        ))
+      }
+    }
+  )
+
+  val myFindFirst1Vec = Vec(myFindFirstMap.map(_._1))
+  val myFindFirst2Vec = Vec(myFindFirstMap.map(_._1))
+
+  //--------
+  cLink.up.driveFrom(myDownStmVec.head)(
+    con=(node, myUpInp) => {
+      node(pInp) := myUpInp
+    }
+  )
+
+  s2mLink.down.driveTo(myDownStmVec.last)(
+    con=(myDownOutp, node) => {
+      myDownOutp := node(pOutp)
+    }
+  )
+
+  Builder(linkArr)
   //--------
 }
 

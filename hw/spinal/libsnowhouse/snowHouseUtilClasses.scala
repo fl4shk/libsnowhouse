@@ -763,9 +763,9 @@ case class SnowHouseForFmaxConfig(
   optForIpcIbusDelayNumStages: Int=(
     2
   ),
-  optForIpcDbusDelayNumStages: Int=(
-    2
-  ),
+  //optForIpcNonFwdDelayNumStages: Int=(
+  //  2
+  //),
   //optForIpcExUntilWbNumStages: Int=(
   //)
   optMaxNumWrGprs: Int=(
@@ -776,9 +776,9 @@ case class SnowHouseForFmaxConfig(
     require(
       optForIpcIbusDelayNumStages == 1
     )
-    require(
-      optForIpcDbusDelayNumStages == 1
-    )
+    //require(
+    //  optForIpcNonFwdDelayNumStages == 1
+    //)
     require(
       optMaxNumWrGprs == 1
     )
@@ -786,9 +786,9 @@ case class SnowHouseForFmaxConfig(
     require(
       optForIpcIbusDelayNumStages >= 1
     )
-    require(
-      optForIpcDbusDelayNumStages >= 1
-    )
+    //require(
+    //  optForIpcNonFwdDelayNumStages >= 1
+    //)
     require(
       optMaxNumWrGprs >= 1
     )
@@ -952,6 +952,17 @@ case class SnowHouseConfig(
       }
     }
   )
+  val optForIpcNonFwdDelayNumStages = (
+    optForFmaxCfg match {
+      case Some(myForFmaxCfg) => {
+        //myForFmaxCfg.optForIpcNonFwdDelayNumStages
+        myForFmaxCfg.numPostExPreWbPipeStages + 1
+      }
+      case None => {
+        1
+      }
+    }
+  )
 
   val optRegRename = (
     optForFmax
@@ -1021,39 +1032,44 @@ case class SnowHouseConfig(
   val optForFmaxPsExFwdSize = (
     optForFmaxCfg match {
       case Some(myForFmaxCfg) => (
-        (
-          myForFmaxCfg.numPostExPreWbPipeStages
-          .max(
-            //0
-            //1
-            (
-              if (optScoreboard) (
-                1
-              ) else (
-                0
+        if (myForFmaxCfg.optForIpc) (
+          // TODO: support OoO stuff again
+          optForIpcNonFwdDelayNumStages
+        ) else ( // if (!myForFmaxCfg.optForIpc)
+          (
+            myForFmaxCfg.numPostExPreWbPipeStages
+            .max(
+              //0
+              //1
+              (
+                if (optScoreboard) (
+                  1
+                ) else (
+                  0
+                )
               )
             )
+            //if (
+            //  myForFmaxCfg.numPostExPreWbPipeStages <= 0//1
+            //) (
+            //  //2
+            //  1
+            //) else (
+            //  myForFmaxCfg.numPostExPreWbPipeStages
+            //)
+          ) + 3//2//1//2//1//3//2//1//2//1//2//6//5//4//6//5//4//3//2//3//4//5//6//3//6//5//4//3//6//5//4//3//6//5//4//3//2//3//2//3//2//3//2//5//4//3//5
+          + (
+            if (
+              optScoreboard
+              //&& optScoreboardOooIssueWindow == None
+            ) (
+              myForFmaxCfg.optScoreboardNumExtraFwdHistStages
+            ) else (
+              0
+            )
           )
-          //if (
-          //  myForFmaxCfg.numPostExPreWbPipeStages <= 0//1
-          //) (
-          //  //2
-          //  1
-          //) else (
-          //  myForFmaxCfg.numPostExPreWbPipeStages
-          //)
-        ) + 3//2//1//2//1//3//2//1//2//1//2//6//5//4//6//5//4//3//2//3//4//5//6//3//6//5//4//3//6//5//4//3//6//5//4//3//2//3//2//3//2//3//2//5//4//3//5
-        + (
-          if (
-            optScoreboard
-            //&& optScoreboardOooIssueWindow == None
-          ) (
-            myForFmaxCfg.optScoreboardNumExtraFwdHistStages
-          ) else (
-            0
-          )
+          //+ 1 // final forwarding stage for saved WB `myRegFileWrPulse`
         )
-        //+ 1 // final forwarding stage for saved WB `myRegFileWrPulse`
       )
       case None => (
         0
@@ -2117,7 +2133,7 @@ case class SnowHouseDecodeExt(
   val memAccessKind = SnowHouseMemAccessKind()
   val memAccessSubKind = SnowHouseMemAccessSubKind(/*binaryOneHot*/)
   val memAccessIsLtWordWidth = Bool()
-  val memAccessIsPush = Bool()
+  //val memAccessIsPush = Bool()
   val memAccessLcvDbusByteSize = (
     !cfg.subCfg.lcvDbusEtcCfg.loBusCfg.haveByteEn
   ) generate (

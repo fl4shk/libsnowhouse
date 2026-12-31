@@ -2045,8 +2045,9 @@ object SnowHouseRiscv32PipeStageInstrDecode {
     //outp.gprIdxVec(2) := encInstrR.last.rd.resized
     outp.myId.wrGprIdxVec(0) := encInstrR.last.rd.resized
 
-    outp.myId.op.valid := False
-    outp.myId.op.payload := outp.myId.op.payload.getZero
+    //outp.myId.op.valid := False
+    //outp.myId.op.payload := outp.myId.op.payload.getZero
+    val mySplitOp = outp.myId.splitOp
 
     //outp.splitOp.setToDefault()
     //if (outp.splitOp.scoreboardOpCanBeOooIssued != null) {
@@ -2059,7 +2060,6 @@ object SnowHouseRiscv32PipeStageInstrDecode {
     //)
     //outp.aluOp.allowOverride
 
-    //val mySplitOp = outp.splitOp
 
     //psId.myTempOpIsMemAccessLoad := (
     //  encInstrI.head.opcode === LwRdRs1Imm.op
@@ -2137,32 +2137,380 @@ object SnowHouseRiscv32PipeStageInstrDecode {
       }
     }
 
+    //def setOp(
+    //  someOp: Any,
+    //  encInstr: Any,
+    //): Area = new Area {
+    //  var found: Boolean = false
+    //  for (
+    //    ((tuple, opInfo), opInfoIdx)
+    //    <- cfg.opInfoMap.view.zipWithIndex
+    //  ) {
+    //    if (someOp == tuple) {
+    //      outp.myId.op.valid := True
+    //      outp.myId.op.payload := (
+    //        opInfoIdx
+    //        //1 << opInfoIdx
+    //      )
+    //      found = true
+    //      //println(
+    //      //  s"outp.myId.op: "
+    //      //  + s"${tuple._3} // ${opInfoIdx}"
+    //      //)
+    //    }
+    //  }
+    //  require(
+    //    found,
+    //    s"Eek! Unknown `someOp`!"
+    //  )
+    //}
+
     def setOp(
       someOp: Any,
       encInstr: Any,
     ): Area = new Area {
-      var found: Boolean = false
+      //--------
+      val tempHaveJal = (
+        someOp == JalRdImm
+      )
+      val tempHaveJalr = (
+        someOp == JalrRdRs1Imm
+      )
+      val tempHaveBrCond = (
+        encInstr == encInstrB.last
+      )
+
+      //val tempHavePredictableJmpBr = (
+      //  tempHaveJal
+      //  //|| tempHaveJalr
+      //  || tempHaveBrCond
+      //)
+      //--------
+      val mySplitOp = outp.myId.splitOp
+      mySplitOp.setToDefault()
+
+      var found = false
+      var didFirstPrint: Boolean = false
+      //print(
+      //  someOp
+      //)
       for (
         ((tuple, opInfo), opInfoIdx)
         <- cfg.opInfoMap.view.zipWithIndex
       ) {
         if (someOp == tuple) {
-          outp.myId.op.valid := True
-          outp.myId.op.payload := (
-            opInfoIdx
-            //1 << opInfoIdx
-          )
-          found = true
-          //println(
-          //  s"outp.myId.op: "
-          //  + s"${tuple._3} // ${opInfoIdx}"
-          //)
+          for (
+            ((_, jmpOpInfo), jmpOpInfoIdx)
+            <- cfg.jmpBrAlwaysEqNeOpInfoMap.view.zipWithIndex
+          ) {
+            if (
+              //opInfo == jmpOpInfo
+              //someOp == jmpOpTuple
+              jmpOpInfo == opInfo
+            ) {
+              //println(
+              //  s"jmpBrAlwaysEqNeOp: "
+              //    // "${opInfoIdx} -> ${jmpOpInfoIdx} "
+              //  + s"${someOp._3} // ${jmpOpInfoIdx}"
+              //)
+              mySplitOp.jmpBrAlwaysEqNeOp := (
+                jmpOpInfoIdx
+                //1 << jmpOpInfoIdx
+              )
+              found = true
+            }
+          }
+          for (
+            ((_, jmpOpInfo), jmpOpInfoIdx)
+            <- cfg.jmpBrOtherOpInfoMap.view.zipWithIndex
+          ) {
+            if (jmpOpInfo == opInfo) {
+              //println(
+              //  s"jmpBrOtherOp: "
+              //    // "${opInfoIdx} -> ${jmpOpInfoIdx} "
+              //  + s"${someOp._3} // ${jmpOpInfoIdx}"
+              //)
+              mySplitOp.jmpBrOtherOp := (
+                //jmpOpInfoIdx
+                1 << jmpOpInfoIdx
+              )
+              found = true
+            }
+          }
+          //for (
+          //  ((_, aluShiftOpInfo), aluShiftOpInfoIdx)
+          //  <- cfg.aluShiftOpInfoMap.view.zipWithIndex
+          //) {
+          //  if (aluShiftOpInfo == opInfo) {
+          //    if (
+          //      //opInfo == aluShiftOpInfo
+          //      //someOp == aluShiftOpTuple
+          //      aluShiftOpInfo == opInfo
+          //    ) {
+          //      println(
+          //        s"aluShiftOp: " //"${opInfoIdx} -> ${aluShiftOpInfoIdx} "
+          //        + s"${someOp._3} // ${aluShiftOpInfoIdx}"
+          //      )
+          //      mySplitOp.aluShiftOp := (
+          //        aluShiftOpInfoIdx
+          //      )
+          //      //when (
+          //      //  !rDoAluShiftPost
+          //      //  && psId.up.isFiring
+          //      //) {
+          //      //  rDoAluShiftPost := True
+          //      //  psId.nextMultiInstrCnt := 0x2
+          //      //}
+          //      found = true
+          //    }
+          //  }
+          //}
+          for (
+            ((_, cpyCpyuiAluNonShiftOpInfo), cpyCpyuiAluNonShiftOpInfoIdx)
+            <- cfg.cpyCpyuiAluNonShiftOpInfoMap.view.zipWithIndex
+          ) {
+            if (cpyCpyuiAluNonShiftOpInfo == opInfo) {
+              assert(
+                !found
+              )
+              //mySplitOp.nonMultiCycleOp := nonMultiCycleNonJmpOpInfoIdx
+              if (!cfg.allAluOpsUseLcvAluDel1) {
+                //println(
+                //  s"cfg.allAluOpsUseLcvAluDel1:"
+                //  + s"${cfg.allAluOpsUseLcvAluDel1}"
+                //)
+                mySplitOp.cpyCpyuiAluNonShiftOp := (
+                  cpyCpyuiAluNonShiftOpInfoIdx
+                  //1 << cpyCpyuiAluNonShiftOpInfoIdx
+                )
+              }
+              //println(
+              //  s"test: ${cpyCpyuiAluNonShiftOpInfoIdx}"
+              //)
+              //found = true
+              for (
+                ((_, memAccOpInfo), memAccOpInfoIdx)
+                <- cfg.memAccOpInfoMap.view.zipWithIndex
+              ) {
+                if (
+                  memAccOpInfo == opInfo
+                ) {
+                  mySplitOp.opIsMemAccess := True
+                  memAccOpInfo.memAccess match {
+                    case MemAccessKind.NoMemAccess => {
+                    }
+                    case mem: MemAccessKind.Mem => {
+                      val isStore = mem.isStore
+                      if (!isStore) {
+                        val tempMemAccessKind = (
+                          if (!mem.isSigned) (
+                            SnowHouseMemAccessKind.LoadU
+                          ) else (
+                            SnowHouseMemAccessKind.LoadS
+                          )
+                        )
+                        outp.myId.decodeExt.foreach(item => {
+                          item.memAccessKind := (
+                            tempMemAccessKind
+                          )
+                        })
+                      } else { // if (isStore)
+                        val tempMemAccessKind = (
+                          SnowHouseMemAccessKind.Store
+                        )
+                        outp.myId.decodeExt.foreach(item => {
+                          item.memAccessKind := (
+                            tempMemAccessKind
+                          )
+                        })
+                      }
+                      for (idx <- 0 until outp.myId.decodeExt.size) {
+                        //val tempSubKind = SnowHouseMemAccessSubKind()
+                        def mySubKind = (
+                          outp.myId.decodeExt(idx).memAccessSubKind
+                        )
+                        def myMemAccessIsLtWordSize = (
+                          outp.myId.decodeExt(
+                            idx
+                          ).memAccessIsLtWordWidth
+                        )
+                        def myMemAccessLcvDbusByteSize = (
+                          outp.myId.decodeExt(
+                            idx
+                          ).memAccessLcvDbusByteSize
+                        )
+
+                        //if (idx == 0 || !isStore) {
+                          mem.subKind match {
+                            case MemAccessKind.SubKind.Sz8 => {
+                              mySubKind := (
+                                SnowHouseMemAccessSubKind.Sz8
+                              )
+                              myMemAccessIsLtWordSize := True
+                              myMemAccessLcvDbusByteSize := 0x0
+                            }
+                            case MemAccessKind.SubKind.Sz16 => {
+                              mySubKind := (
+                                SnowHouseMemAccessSubKind.Sz16
+                              )
+                              myMemAccessIsLtWordSize := True
+                              myMemAccessLcvDbusByteSize := 0x1
+                            }
+                            case MemAccessKind.SubKind.Sz32 => {
+                              mySubKind := (
+                                SnowHouseMemAccessSubKind.Sz32
+                              )
+                              myMemAccessIsLtWordSize := False
+                              myMemAccessLcvDbusByteSize := 0x2
+                            }
+                            case MemAccessKind.SubKind.Sz64 => {
+                              mySubKind := (
+                                SnowHouseMemAccessSubKind.Sz64
+                              )
+                              myMemAccessIsLtWordSize := False
+                              myMemAccessLcvDbusByteSize := 0x3
+                            }
+                          }
+                        //} else {
+                        //  SnowHouseMemAccessSubKind.Sz32
+                        //}
+                        //outp.myId.decodeExt(idx).memAccessSubKind := (
+                        //  tempSubKind
+                        //)
+                        //outp.myId.decodeExt.foreach(item => {
+                        //  item.memAccessSubKind := (
+                        //    tempSubKind
+                        //  )
+                        //})
+                      }
+                    }
+                  }
+                }
+              }
+              for (
+                ((_, cpyOpInfo), cpyOpInfoIdx)
+                <- cfg.cpyCpyuiOpInfoMap.view.zipWithIndex
+              ) {
+                if (
+                  //nonMultiCycleNonJmpOpInfo == cpyOpInfo
+                  //someOp == cpyOpTuple
+                  cpyOpInfo == opInfo
+                ) {
+                  //println(
+                  //  //s"pureCpyOp (${cpyOpInfoIdx}): "
+                  //  //+ s"${opInfoIdx}: ${someOp._3}"
+                  //  s"cpyCpyuiOp: " //"${opInfoIdx} -> ${cpyOpInfoIdx} "
+                  //  + s"${someOp._3} // ${cpyCpyuiAluNonShiftOpInfoIdx}"
+                  //)
+                  if (cfg.allAluOpsUseLcvAluDel1) {
+                    mySplitOp.cpyCpyuiOp := (
+                      //cpyOpInfoIdx
+                      1 << cpyOpInfoIdx
+                    )
+                  }
+                  found = true
+                }
+              }
+              //for (
+              //  ((_, aluOpInfo), aluOpInfoIdx)
+              //  <- cfg.aluOpInfoMap.view.zipWithIndex
+              //) {
+              //  if (
+              //    //opInfo == aluOpInfo
+              //    //someOp == aluOpTuple
+              //    aluOpInfo == opInfo
+              //  ) {
+              //    //println(
+              //    //  s"aluOp: " //"${opInfoIdx} -> ${aluOpInfoIdx} "
+              //    //  + s"${someOp._3} // ${cpyCpyuiAluNonShiftOpInfoIdx}"
+              //    //)
+              //    aluOpInfo.aluOp.get match {
+              //      case AluOpKind.LcvAlu(aluOp) => {
+              //        outp.aluOp := aluOp
+              //        aluOpInfo.srcArr(1) match {
+              //          case SrcKind.Gpr => {
+              //            outp.aluInpBIsImm := False
+              //          }
+              //          case SrcKind.Imm() => {
+              //            outp.aluInpBIsImm := True
+              //          }
+              //          case _ => {
+              //            assert(
+              //              false,
+              //              "eek!"
+              //            )
+              //          }
+              //        }
+              //      }
+              //      case _ => {
+              //      }
+              //    }
+              //    found = true
+              //  }
+              //}
+              //for (
+              //  ((_, aluShiftOpInfo), aluShiftOpInfoIdx)
+              //  <- cfg.aluShiftOpInfoMap.view.zipWithIndex
+              //) {
+              //  if (
+              //    //opInfo == aluShiftOpInfo
+              //    //someOp == aluShiftOpTuple
+              //    aluShiftOpInfo == opInfo
+              //  ) {
+              //    println(
+              //      s"aluShiftOp: " //"${opInfoIdx} -> ${aluShiftOpInfoIdx} "
+              //      + s"${someOp._3} // ${cpyCpyuiAluNonShiftOpInfoIdx}"
+              //    )
+              //    found = true
+              //  }
+              //}
+            }
+          }
+          for (
+            ((group, innerMap), groupIdx)
+            <- cfg.multiCycleOpInfoMap.view.zipWithIndex
+          ) {
+            for (
+              ((_, multiCycleOpInfo), multiCycleOpInfoIdx)
+              <- innerMap.view.zipWithIndex
+            ) {
+              if (
+                //opInfo == multiCycleOpInfo
+                //someOp == tuple
+                multiCycleOpInfo == opInfo
+              ) {
+                //println(
+                //  s"multiCycleOp: " // ${opInfoIdx} -> ${multiCycleOpInfoIdx} "
+                //  + s"${someOp._3} // ${multiCycleOpInfoIdx}"
+                //)
+                ////outp.op := opInfoIdx
+                ////mySplitOp.multiCycleOp.valid := True
+                //mySplitOp.kind := SnowHouseSplitOpKind.MULTI_CYCLE
+                mySplitOp.opIsMultiCycle := True
+                mySplitOp.multiCycleOpGroup := (
+                  1 << groupIdx 
+                )
+                mySplitOp.multiCycleOpKind := (
+                  multiCycleOpInfoIdx
+                )
+                ////return
+                found = true
+              }
+            }
+          }
         }
       }
-      require(
-        found,
-        s"Eek! Unknown `someOp`!"
-      )
+
+      //if (tempHaveJal || tempHaveJalr || tempHaveBrCond) {
+      //  when (cId.up.isFiring) {
+      //    myTempBtbElem := (
+      //      tempBtbElemWithBrKindArea.temp.btbElem
+      //    )
+      //    outp.btbElemBranchKind(1) := (
+      //      tempBtbElemWithBrKindArea.temp.branchKind
+      //    )
+      //  }
+      //}
     }
 
     switch (encInstrR.last.opcode) {
