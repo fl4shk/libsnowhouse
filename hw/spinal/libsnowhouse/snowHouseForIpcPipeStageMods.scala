@@ -1077,11 +1077,18 @@ case class SnowHouseForIpcPipeStageExecute(
     inp.myId.wrGprIsNonZeroVec.head
   )
 
-  val myFullHaveInstrCond = (
+  val myFullHaveInstrCondMost = (
     up.isValid
-    && myTempDownIsReady
     && !inp.bubble
     && !myShouldIgnoreInstr
+  )
+  val myFullHaveInstrCond = (
+    myFullHaveInstrCondMost
+    && myTempDownIsReady
+    //up.isValid
+    //&& myTempDownIsReady
+    //&& !inp.bubble
+    //&& !myShouldIgnoreInstr
   )
 
   val myDbusHostPayload = BusHostPayload(cfg=cfg, isIbus=false)
@@ -2639,6 +2646,42 @@ case class SnowHouseForIpcPipeStageExecute(
   when (myBubbleCond) {
     down(pOutp).bubble := True//myBubbleCond
   }
+
+  //--------
+  case class MyFwdInfo(
+  ) extends Bundle {
+    val data = UInt(cfg.mainWidth bits)
+  }
+
+  val myHistFwdInfo = {
+    val temp = MyFwdInfo()
+    temp.data := outp.myEx.wrGprWord(0).payload
+    History(
+      that=temp,
+      when=(
+        myFullHaveInstrCondMost
+        && up.isReady
+      ),
+      length=(
+        cfg.optForFmaxPsExFwdSize
+      ),
+      init=temp.getZero,
+    )
+  }
+
+  for (jdx <- 0 until myRdGprWord.size) {
+    switch (
+      inp.myRegRead.rdGprFwdIdx(jdx)
+    ) {
+      for (idx <- 0 until myHistFwdInfo.size) {
+        if (idx == 0) {
+          myRdGprWord(jdx) := inp.myRegRead.rdGprWord(jdx)
+        } else { // if (idx > 0)
+          myRdGprWord(jdx) := myHistFwdInfo(idx).data
+        }
+      }
+    }
+  }
   //--------
   cLink.up.driveFrom(io.up)(
     con=(node, myUpInp) => {
@@ -2655,6 +2698,75 @@ case class SnowHouseForIpcPipeStageExecute(
   Builder(linkArr)
   //--------
 }
+
+//case class SnowHouseForIpcPipeStageBase(
+//  cfg: SnowHouseConfig
+//) extends Component {
+//  //--------
+//  require(
+//    cfg.optForIpc
+//  )
+//  require(
+//    cfg.havePsWbMultiCycleStall
+//  )
+//  //--------
+//  val io = SnowHouseForIpcPipeStageBaseIo(cfg=cfg)
+//  //--------
+//  val linkArr = PipeHelper.mkLinkArr()
+//  val pInp = Payload(cloneOf(io.up.payload))
+//  val pOutp = Payload(cloneOf(io.down.payload))
+//  val cLink = CtrlLink()
+//  val sLink = StageLink(
+//    up=cLink.down,
+//    down={
+//      val temp = Node()
+//      temp.setName("sLink_down")
+//      temp
+//    }
+//  )
+//  val s2mLink = S2MLink(
+//    up=sLink.down,
+//    down={
+//      val temp = Node()
+//      temp.setName("s2mLink_down")
+//      temp
+//    }
+//  )
+//  linkArr += cLink
+//  linkArr += sLink
+//  linkArr += s2mLink
+//  //--------
+//  def up = cLink.up
+//  def down = cLink.down
+//  //--------
+//  val inp = cloneOf(io.up.payload)
+//  val outp = cloneOf(io.down.payload)
+//  inp := RegNext(inp, init=inp.getZero)
+//
+//  outp := RegNext(outp, init=outp.getZero)
+//
+//  when (
+//    up.isValid
+//  ) {
+//    inp := up(pInp)
+//    outp.assignSharedFields(inp)
+//  }
+//  //--------
+//  cLink.up.driveFrom(io.up)(
+//    con=(node, myUpInp) => {
+//      node(pInp) := myUpInp
+//    }
+//  )
+//
+//  s2mLink.down.driveTo(io.down)(
+//    con=(myDownOutp, node) => {
+//      myDownOutp := node(pOutp)
+//    }
+//  )
+//
+//  Builder(linkArr)
+//  //--------
+//}
 
 //case class SnowHouseForIpcPipeStageBase(
 //  cfg: SnowHouseConfig
@@ -2693,6 +2805,19 @@ case class SnowHouseForIpcPipeStageExecute(
 //  def up = cLink.up
 //  def down = cLink.down
 //  //--------
+//  val inp = cloneOf(io.up.payload)
+//  val outp = cloneOf(io.down.payload)
+//  inp := RegNext(inp, init=inp.getZero)
+//
+//  outp := RegNext(outp, init=outp.getZero)
+//
+//  when (
+//    up.isValid
+//  ) {
+//    inp := up(pInp)
+//    outp.assignSharedFields(inp)
+//  }
+//  //--------
 //  cLink.up.driveFrom(io.up)(
 //    con=(node, myUpInp) => {
 //      node(pInp) := myUpInp
@@ -2708,6 +2833,7 @@ case class SnowHouseForIpcPipeStageExecute(
 //  Builder(linkArr)
 //  //--------
 //}
+
 
 //case class SnowHouseForIpcPipeStageInstrFetch(
 //  cfg: SnowHouseConfig,
