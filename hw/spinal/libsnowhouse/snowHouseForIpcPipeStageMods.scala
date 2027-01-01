@@ -2467,18 +2467,6 @@ case class SnowHouseForIpcPipeStageExecute(
       is (
         (1 << outp.myId.splitOp.cpyCpyuiAluNonShiftOp.getWidth)
         | idx
-        //new MaskedLiteral(
-        //  value=(
-        //    (1 << idx)
-        //  ),
-        //  careAbout=(
-        //    (1 << idx)
-        //    | ((1 << idx) - 1)
-        //  ),
-        //  width=(
-        //    cfg.cpyCpyuiAluNonShiftOpInfoMap.size + 1
-        //  )
-        //)
       ) {
         setWrOutpWordMain(
           opInfo=opInfo,
@@ -2498,21 +2486,7 @@ case class SnowHouseForIpcPipeStageExecute(
       ((fullOpInfoIdx, opInfo), idx)
       <- cfg.jmpBrAlwaysEqNeOpInfoMap.view.zipWithIndex
     ) {
-      is (
-        idx
-        //new MaskedLiteral(
-        //  value=(
-        //    (1 << idx)
-        //  ),
-        //  careAbout=(
-        //    (1 << idx)
-        //    | ((1 << idx) - 1)
-        //  ),
-        //  width=(
-        //    cfg.jmpBrAlwaysEqNeOpInfoMap.size + 1
-        //  )
-        //)
-      ) {
+      is (idx) {
         setWrOutpWordMain(
           opInfo=opInfo,
           opInfoIdx=idx,
@@ -2543,21 +2517,6 @@ case class SnowHouseForIpcPipeStageExecute(
       val size = cfg.jmpBrOtherOpInfoMap.size
       is (
         //idx
-        //new MaskedLiteral(
-        //  value=(
-        //    (1 << inp.myId.splitOp.jmpBrOtherOp.getWidth)
-        //    | (1 << idx)
-        //  ),
-        //  careAbout=(
-        //    (1 << inp.myId.splitOp.jmpBrOtherOp.getWidth)
-        //    | (1 << idx)
-        //    | ((1 << idx) - 1)
-        //  ),
-        //  width=(
-        //    cfg.jmpBrOtherOpInfoMap.size + 1
-        //    + 1 
-        //  )
-        //)
         MaskedLiteral(
           "1"
           + ("-" * (size - idx - 1) + "1" + ("0" * idx))
