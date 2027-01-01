@@ -912,6 +912,13 @@ case class SnowHouseConfig(
   targetAltera: Boolean=false,
   optFormal: Boolean=false,
 ) {
+  val exposeDbgInfoEtc = (
+    exposeRegFileWriteDataToIo
+    || exposeRegFileWriteAddrToIo
+    || exposeRegFileWriteEnableToIo
+    || dbgExposeExtrasAtRegFileWrite
+  )
+
   val optForFmax = (optForFmaxCfg != None)
   //val optForIpcHavePsWbMultiCycleStall = (
   //  multiCycleOpInfoMap.size > 0

@@ -112,10 +112,7 @@ case class SnowHouseForIpcInstrDecodePayload(
   )
   //--------
   val encInstr = (
-    cfg.exposeRegFileWriteDataToIo
-    || cfg.exposeRegFileWriteAddrToIo
-    || cfg.exposeRegFileWriteEnableToIo
-    || cfg.dbgExposeExtrasAtRegFileWrite
+    cfg.exposeDbgInfoEtc
   ) generate (
     Vec.fill(cfg.optMaxNumWrGprs)(
       UInt(cfg.instrMainWidth bits)
@@ -220,6 +217,14 @@ case class SnowHouseForIpcRegReadPayload(
 case class SnowHouseForIpcExecutePayload(
   cfg: SnowHouseConfig,
 ) extends Bundle {
+  //--------
+  val rdGprWord = (
+    cfg.exposeDbgInfoEtc
+  ) generate (
+    Vec.fill(cfg.regFileCfg.modRdPortCnt)(
+      UInt(cfg.mainWidth bits)
+    )
+  )
   //--------
   val wrGprWord = (
     Vec.fill(cfg.optMaxNumWrGprs)(
@@ -1052,7 +1057,13 @@ case class SnowHouseForIpcPipeStageExecute(
     outp.assignSharedFields(inp)
   }
 
-  val myRdGprWord = cloneOf(inp.myRegRead.rdGprWord)
+  val myRdGprWord = (
+    if (outp.myEx.rdGprWord != null) (
+      outp.myEx.rdGprWord
+    ) else (
+      cloneOf(inp.myRegRead.rdGprWord)
+    )
+  )
   val myShouldIgnoreInstr = Bool()
   myShouldIgnoreInstr := (
     RegNext(myShouldIgnoreInstr, init=False)
@@ -1061,7 +1072,7 @@ case class SnowHouseForIpcPipeStageExecute(
     down.isReady
   )
 
-  outp.myEx.wrGprWord.head.valid := (
+  outp.myEx.wrGprWord(0).valid := (
     //True
     inp.myId.wrGprIsNonZeroVec.head
   )
@@ -1232,6 +1243,16 @@ case class SnowHouseForIpcPipeStageExecute(
     ret
   }
 
+  def brCondIdx = (
+    if (
+      !cfg.optInvertTwoRegCmp
+    ) (
+      Array[Int](0, 1)
+    ) else (
+      Array[Int](1, 0)
+    )
+  )
+
   def setWrOutpWordMain(
     opInfo: OpInfo,
     opInfoIdx: Int,
@@ -1286,7 +1307,7 @@ case class SnowHouseForIpcPipeStageExecute(
                 )
                 opInfo.dstArr(0) match {
                   case DstKind.Gpr => {
-                    outp.myEx.wrGprWord.head.payload := selRdInpWord(0)
+                    outp.myEx.wrGprWord(0).payload := selRdInpWord(0)
                   }
                   case _ => {
                     require(
@@ -1299,7 +1320,7 @@ case class SnowHouseForIpcPipeStageExecute(
               }
               case mem: MemAccessKind.Mem => {
                 val isStore = mem.isStore
-                outp.myEx.wrGprWord.head.valid := False
+                outp.myEx.wrGprWord(0).valid := False
                 val tempAddr = (
                   opInfo.addrCalc match {
                     case AddrCalcKind.AtomicLlSc(
@@ -1389,13 +1410,13 @@ case class SnowHouseForIpcPipeStageExecute(
               s"not yet implemented: "
               + s"opInfo(${opInfo}) index:${opInfoIdx}"
             )
-            outp.myEx.wrGprWord.head.payload(
+            outp.myEx.wrGprWord(0).payload(
               cfg.mainWidth - 1 downto (cfg.mainWidth >> 1)
             ) := (
               selRdInpWord(1)((cfg.mainWidth >> 1) - 1 downto 0)
             )
             
-            outp.myEx.wrGprWord.head.payload(
+            outp.myEx.wrGprWord(0).payload(
               (cfg.mainWidth >> 1) - 1 downto 0
             ) := (
               selRdInpWord(0)(
@@ -1470,7 +1491,7 @@ case class SnowHouseForIpcPipeStageExecute(
               //io.modMemWordValid.foreach(current => {
               //  current := False
               //})
-              outp.myEx.wrGprWord.head.valid := False
+              outp.myEx.wrGprWord(0).valid := False
             } else if (opInfo.dstArr(1) == DstKind.Spr(SprKind.Ie)) {
               require(
                 false,
@@ -1479,7 +1500,7 @@ case class SnowHouseForIpcPipeStageExecute(
               ////io.modMemWordValid.foreach(current => {
               ////  current := False
               ////})
-              //outp.myEx.wrGprWord.head.valid := False
+              //outp.myEx.wrGprWord(0).valid := False
               //if (opInfo.dstArr.size == 3) {
               //  require(
               //    opInfo.dstArr(2) == DstKind.Spr(SprKind.Ira),
@@ -1537,9 +1558,9 @@ case class SnowHouseForIpcPipeStageExecute(
                 //    io.modMemWord(0).getWidth
                 //  )
                 //)
-                outp.myEx.wrGprWord.head.payload := (
+                outp.myEx.wrGprWord(0).payload := (
                   inp.myRegRead.regPcPlusInstrSize.resize(
-                    outp.myEx.wrGprWord.head.payload.getWidth
+                    outp.myEx.wrGprWord(0).payload.getWidth
                   )
                 )
               }
@@ -1547,7 +1568,7 @@ case class SnowHouseForIpcPipeStageExecute(
               //io.modMemWordValid.foreach(item => {
               //  item := False
               //})
-              outp.myEx.wrGprWord.head.valid := False
+              outp.myEx.wrGprWord(0).valid := False
             }
             //nextExSetPcValid(enumExSetPcValidOther) := True
             //io.setPc.valid := True
@@ -1595,7 +1616,842 @@ case class SnowHouseForIpcPipeStageExecute(
               }
             }
           }
+          case CpyOpKind.Br => {
+            if (opInfo.dstArr.size == 1) (
+              //io.modMemWordValid.foreach(current => {
+              //  current := False
+              //})
+              outp.myEx.wrGprWord(0).valid := False
+            )
+            //nextIndexReg := 0x0
+            opInfo.cond match {
+              case CondKind.Always => {
+                //nextExSetPcValid(enumExSetPcValidOther) := True
+                myTempSetPc.valid := True
+                //myPsExSetPcCmpEq.rValid := (
+                //  False
+                //  //0x0
+                //)
+                //myPsExSetPcCmpNe.rValid := (
+                //  False
+                //  //0x0
+                //)
+                //io.psExSetPc.valid := RegNext(
+                //  next=nextExSetPcValid,
+                //  init=False,
+                //)
+
+                if (opInfo.dstArr.size > 1) {
+                  //io.modMemWord(0) := (
+                  //  //io.regPc + ((cfg.instrMainWidth / 8) * 1)
+                  //  io.regPcPlusInstrSize.resize(
+                  //    io.modMemWord(0).getWidth
+                  //  )
+                  //)
+                  outp.myEx.wrGprWord(0).payload := (
+                    inp.myRegRead.regPcPlusInstrSize.resize(
+                      outp.myEx.wrGprWord(0).payload.getWidth
+                    )
+                  )
+                }
+              }
+              case CondKind.Eq => {
+                if (
+                  opInfo.srcArr(0) == SrcKind.Spr(SprKind.AluFlags)
+                  && opInfo.srcArr(1) == SrcKind.Imm()
+                ) {
+                  require(
+                    false,
+                    s"not yet implemented: "
+                    + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                  )
+                  //nextExSetPcValid(enumExSetPcValidOther) := (
+                  //  (io.rFlagZ) //init(False)
+                  //)
+                } else {
+                  require(
+                    opInfo.srcArr(0) == SrcKind.Gpr
+                    && opInfo.srcArr(1) == SrcKind.Gpr,
+                    s"not yet implemented: "
+                    + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                  )
+                  //nextExSetPcValid(enumExSetPcValidOther) := (
+                  //  io.rdMemWord(io.brCondIdx(0))
+                  //  === io.rdMemWord(io.brCondIdx(1))
+                  //)
+                  myTempSetPc.valid := (
+                    myRdGprWord(brCondIdx(0))
+                    === myRdGprWord(brCondIdx(1))
+                  )
+                }
+              }
+              case CondKind.Ne => {
+                if (
+                  opInfo.srcArr(0) == SrcKind.Spr(SprKind.AluFlags)
+                  && opInfo.srcArr(1) == SrcKind.Imm()
+                ) {
+                  require(
+                    false,
+                    s"not yet implemented: "
+                    + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                  )
+                  //nextExSetPcValid(enumExSetPcValidOther) := (
+                  //  (!io.rFlagZ) //init(False)
+                  //)
+                } else {
+                  require(
+                    opInfo.srcArr(0) == SrcKind.Gpr
+                    && opInfo.srcArr(1) == SrcKind.Gpr,
+                    s"not yet implemented: "
+                    + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                  )
+                  //nextExSetPcValid(enumExSetPcValidOther) := (
+                  //  io.rdMemWord(io.brCondIdx(0))
+                  //  =/= io.rdMemWord(io.brCondIdx(1))
+                  //)
+                  myTempSetPc.valid := (
+                    myRdGprWord(brCondIdx(0))
+                    =/= myRdGprWord(brCondIdx(1))
+                  )
+                }
+              }
+              case CondKind.Mi => {
+                //nextExSetPcValid(enumExSetPcValidOther) := (
+                //  (io.rFlagN) //init(False)
+                //)
+                require(
+                  false,
+                  s"not yet implemented: "
+                  + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                )
+              }
+              case CondKind.Pl => {
+                //nextExSetPcValid(enumExSetPcValidOther) := (
+                //  (!io.rFlagN) //init(False)
+                //)
+                require(
+                  false,
+                  s"not yet implemented: "
+                  + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                )
+              }
+              case CondKind.Vs => {
+                //nextExSetPcValid(enumExSetPcValidOther) := (
+                //  (io.rFlagV) //init(False)
+                //)
+                require(
+                  false,
+                  s"not yet implemented: "
+                  + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                )
+              }
+              case CondKind.Vc => {
+                //nextExSetPcValid(enumExSetPcValidOther) := (
+                //  (!io.rFlagV) //init(False)
+                //)
+                require(
+                  false,
+                  s"not yet implemented: "
+                  + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                )
+              }
+              case CondKind.Geu => {
+                if (
+                  opInfo.srcArr(0) == SrcKind.Spr(SprKind.AluFlags)
+                  && opInfo.srcArr(1) == SrcKind.Imm()
+                ) {
+                  //nextExSetPcValid(enumExSetPcValidCond) := (
+                  //  (io.rFlagC)
+                  //  //init(False)
+                  //)
+                  require(
+                    false,
+                    s"not yet implemented: "
+                    + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                  )
+                } else {
+                  require(
+                    opInfo.srcArr(0) == SrcKind.Gpr
+                    && opInfo.srcArr(1) == SrcKind.Gpr,
+                    s"not yet implemented: "
+                    + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                  )
+                  //nextExSetPcValid(enumExSetPcValidCond) := {
+                  //  (
+                  //    (
+                  //      io.rdMemWord(io.brCondIdx(0))
+                  //      >= io.rdMemWord(io.brCondIdx(1))
+                  //    )
+                  //    //init(False)
+                  //  )
+                  //}
+                  myTempSetPc.valid := {
+                    (
+                      (
+                        myRdGprWord(brCondIdx(0))
+                        >= myRdGprWord(brCondIdx(1))
+                      )
+                      //init(False)
+                    )
+                  }
+                }
+              }
+              case CondKind.Ltu => {
+                if (
+                  opInfo.srcArr(0) == SrcKind.Spr(SprKind.AluFlags)
+                  && opInfo.srcArr(1) == SrcKind.Imm()
+                ) {
+                  //nextExSetPcValid(enumExSetPcValidCond) := (
+                  //  (!io.rFlagC)
+                  //  //init(False)
+                  //)
+                  require(
+                    false,
+                    s"not yet implemented: "
+                    + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                  )
+                } else {
+                  require(
+                    opInfo.srcArr(0) == SrcKind.Gpr
+                    && opInfo.srcArr(1) == SrcKind.Gpr,
+                    s"not yet implemented: "
+                    + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                  )
+                  //nextExSetPcValid(enumExSetPcValidCond) := {
+                  //  (
+                  //    (
+                  //      io.rdMemWord(io.brCondIdx(0))
+                  //      < io.rdMemWord(io.brCondIdx(1))
+                  //    )
+                  //    //init(False)
+                  //  )
+                  //}
+
+                  myTempSetPc.valid := {
+                    (
+                      (
+                        myRdGprWord(brCondIdx(0))
+                        < myRdGprWord(brCondIdx(1))
+                      )
+                      //init(False)
+                    )
+                  }
+                }
+              }
+              case CondKind.Gtu => {
+                if (
+                  opInfo.srcArr(0) == SrcKind.Spr(SprKind.AluFlags)
+                  && opInfo.srcArr(1) == SrcKind.Imm()
+                ) {
+                  //nextExSetPcValid(enumExSetPcValidCond) := (
+                  //  (io.rFlagC && !io.rFlagZ)
+                  //  //init(False)
+                  //)
+                  require(
+                    false,
+                    s"not yet implemented: "
+                    + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                  )
+                } else {
+                  require(
+                    opInfo.srcArr(0) == SrcKind.Gpr
+                    && opInfo.srcArr(1) == SrcKind.Gpr,
+                    s"not yet implemented: "
+                    + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                  )
+                  //nextExSetPcValid(enumExSetPcValidCond) := {
+                  //  (
+                  //    (
+                  //      io.rdMemWord(io.brCondIdx(0))
+                  //      > io.rdMemWord(io.brCondIdx(1))
+                  //    )
+                  //  )
+                  //}
+                  myTempSetPc.valid := {
+                    (
+                      (
+                        myRdGprWord(brCondIdx(0))
+                        > myRdGprWord(brCondIdx(1))
+                      )
+                    )
+                  }
+                }
+              }
+              case CondKind.Leu => {
+                if (
+                  opInfo.srcArr(0) == SrcKind.Spr(SprKind.AluFlags)
+                  && opInfo.srcArr(1) == SrcKind.Imm()
+                ) {
+                  //nextExSetPcValid(enumExSetPcValidCond) := (
+                  //  (!io.rFlagC || io.rFlagZ)
+                  //  //init(False)
+                  //)
+                  require(
+                    false,
+                    s"not yet implemented: "
+                    + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                  )
+                } else {
+                  require(
+                    opInfo.srcArr(0) == SrcKind.Gpr
+                    && opInfo.srcArr(1) == SrcKind.Gpr,
+                    s"not yet implemented: "
+                    + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                  )
+                  //nextExSetPcValid(enumExSetPcValidCond) := {
+                  //  (
+                  //    (
+                  //      io.rdMemWord(io.brCondIdx(0))
+                  //      <= io.rdMemWord(io.brCondIdx(1))
+                  //    )
+                  //  )
+                  //}
+                  myTempSetPc.valid := {
+                    (
+                      (
+                        myRdGprWord(brCondIdx(0))
+                        <= myRdGprWord(brCondIdx(1))
+                      )
+                    )
+                  }
+                }
+              }
+              case CondKind.Ges => {
+                if (
+                  opInfo.srcArr(0) == SrcKind.Spr(SprKind.AluFlags)
+                  && opInfo.srcArr(1) == SrcKind.Imm()
+                ) {
+                  //nextExSetPcValid(enumExSetPcValidCond) := (
+                  //  (!(io.rFlagN ^ io.rFlagV))
+                  //  //init(False)
+                  //)
+                  require(
+                    false,
+                    s"not yet implemented: "
+                    + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                  )
+                } else {
+                  require(
+                    opInfo.srcArr(0) == SrcKind.Gpr
+                    && opInfo.srcArr(1) == SrcKind.Gpr,
+                    s"not yet implemented: "
+                    + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                  )
+                  //nextExSetPcValid(enumExSetPcValidCond) := {
+                  //  (
+                  //    (
+                  //      io.rdMemWord(io.brCondIdx(0)).asSInt
+                  //      >= io.rdMemWord(io.brCondIdx(1)).asSInt
+                  //    )
+                  //  )
+                  //}
+                  myTempSetPc.valid := {
+                    (
+                      (
+                        myRdGprWord(brCondIdx(0)).asSInt
+                        >= myRdGprWord(brCondIdx(1)).asSInt
+                      )
+                    )
+                  }
+                }
+              }
+              case CondKind.Lts => {
+                if (
+                  opInfo.srcArr(0) == SrcKind.Spr(SprKind.AluFlags)
+                  && opInfo.srcArr(1) == SrcKind.Imm()
+                ) {
+                  //nextExSetPcValid(enumExSetPcValidCond) := (
+                  //  (io.rFlagN ^ io.rFlagV)
+                  //  //init(False)
+                  //)
+                  require(
+                    false,
+                    s"not yet implemented: "
+                    + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                  )
+                } else {
+                  require(
+                    opInfo.srcArr(0) == SrcKind.Gpr
+                    && opInfo.srcArr(1) == SrcKind.Gpr,
+                    s"not yet implemented: "
+                    + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                  )
+                  //nextExSetPcValid(enumExSetPcValidCond) := {
+                  //  (
+                  //    (
+                  //      io.rdMemWord(io.brCondIdx(0)).asSInt
+                  //      < io.rdMemWord(io.brCondIdx(1)).asSInt
+                  //    )
+                  //  )
+                  //}
+                  myTempSetPc.valid := {
+                    (
+                      (
+                        myRdGprWord(brCondIdx(0)).asSInt
+                        < myRdGprWord(brCondIdx(1)).asSInt
+                      )
+                    )
+                  }
+                }
+              }
+              case CondKind.Gts => {
+                if (
+                  opInfo.srcArr(0) == SrcKind.Spr(SprKind.AluFlags)
+                  && opInfo.srcArr(1) == SrcKind.Imm()
+                ) {
+                  //nextExSetPcValid(enumExSetPcValidCond) := (
+                  //  ((!(io.rFlagN ^ io.rFlagV)) & !io.rFlagZ)
+                  //  //init(False)
+                  //)
+                  require(
+                    false,
+                    s"not yet implemented: "
+                    + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                  )
+                } else {
+                  require(
+                    opInfo.srcArr(0) == SrcKind.Gpr
+                    && opInfo.srcArr(1) == SrcKind.Gpr,
+                    s"not yet implemented: "
+                    + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                  )
+                  //nextExSetPcValid(enumExSetPcValidCond) := {
+                  //  (
+                  //    (
+                  //      io.rdMemWord(io.brCondIdx(0)).asSInt
+                  //      > io.rdMemWord(io.brCondIdx(1)).asSInt
+                  //    )
+                  //  )
+                  //}
+                  myTempSetPc.valid := {
+                    (
+                      myRdGprWord(brCondIdx(0)).asSInt
+                      > myRdGprWord(brCondIdx(1)).asSInt
+                    )
+                  }
+                }
+              }
+              case CondKind.Les => {
+                if (
+                  opInfo.srcArr(0) == SrcKind.Spr(SprKind.AluFlags)
+                  && opInfo.srcArr(1) == SrcKind.Imm()
+                ) {
+                  //nextExSetPcValid(enumExSetPcValidCond) := (
+                  //  ((io.rFlagN ^ io.rFlagV) | io.rFlagZ)
+                  //  //init(False)
+                  //)
+                  require(
+                    false,
+                    s"not yet implemented: "
+                    + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                  )
+                } else {
+                  require(
+                    opInfo.srcArr(0) == SrcKind.Gpr
+                    && opInfo.srcArr(1) == SrcKind.Gpr,
+                    s"not yet implemented: "
+                    + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                  )
+                  //nextExSetPcValid(enumExSetPcValidCond) := {
+                  //  (
+                  //    (
+                  //      io.rdMemWord(io.brCondIdx(0)).asSInt
+                  //      <= io.rdMemWord(io.brCondIdx(1)).asSInt
+                  //    )
+                  //  )
+                  //}
+                  myTempSetPc.valid := {
+                    (
+                      (
+                        myRdGprWord(brCondIdx(0)).asSInt
+                        <= myRdGprWord(brCondIdx(1)).asSInt
+                      )
+                    )
+                  }
+                }
+              }
+              case CondKind.Z => {
+                require(
+                  opInfo.srcArr(0) == SrcKind.Gpr,
+                  s"not yet implemented: "
+                  + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                )
+                //nextExSetPcValid(enumExSetPcValidOther) := (
+                //  (io.rdMemWord(io.brCondIdx(0)) === 0)
+                //)
+                myTempSetPc.valid := (
+                  (myRdGprWord(brCondIdx(0)) === 0)
+                )
+              }
+              case CondKind.Nz => {
+                require(
+                  opInfo.srcArr(0) == SrcKind.Gpr,
+                  s"not yet implemented: "
+                  + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                )
+                //nextExSetPcValid(enumExSetPcValidOther) := (
+                //  (io.rdMemWord(io.brCondIdx(0)) =/= 0)
+                //)
+                myTempSetPc.valid := (
+                  (myRdGprWord(brCondIdx(0)) =/= 0)
+                )
+              }
+              case _ => {
+                require(
+                  false,
+                  "not yet implemented"
+                )
+              }
+            }
+          }
         }
+      }
+      case OpSelect.Alu => {
+        require(
+          opInfo.cond == CondKind.Always,
+          s"not yet implemented: "
+          + s"opInfo(${opInfo}) index:${opInfoIdx}"
+        )
+        require(
+          opInfo.memAccess == MemAccessKind.NoMemAccess,
+          s"not yet implemented: "
+          + s"opInfo(${opInfo}) index:${opInfoIdx}"
+        )
+        require(
+          opInfo.addrCalc match {
+            case AddrCalcKind.AddReduce() => {
+              true
+            }
+            case _ => {
+              false
+            }
+          },
+          s"not yet implemented: "
+          + s"opInfo(${opInfo}) index:${opInfoIdx}"
+        )
+        opInfo.aluOp.get match {
+          case AluOpKind.Add => {
+            val myBinop = AluOpKind.Add.binopFunc(
+              cfg=cfg,
+              left=selRdInpWord(0),
+              right=selRdInpWord(1),
+              carry=(
+                if (cfg.myHaveAluFlags) {
+                  require(
+                    false,
+                    s"not yet implemented: "
+                    + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                  )
+                  //io.rFlagC
+                  False
+                } else (
+                  False
+                )
+              ),
+            )(
+              width=cfg.mainWidth
+            )
+            opInfo.dstArr(0) match {
+              case DstKind.Spr(kind) => {
+                //kind match {
+                //  case SprKind.AluFlags => {
+                //    if (opInfo.dstArr.size == 1) {
+                //      nextAluFlags := myBinop.main
+                //      io.modMemWordValid.foreach(current => {
+                //        current := False
+                //      })
+                //      //io.aluModMemWordValid.foreach(current => {
+                //      //  current := False
+                //      //})
+                //      //io.modMemWord.foreach(modMemWord => {
+                //      //  modMemWord := modMemWord.getZero
+                //      //})
+                //    } else {
+                //      nextFlagN := myBinop.flagN
+                //      nextFlagV := myBinop.flagV
+                //      nextFlagC := myBinop.flagC
+                //      nextFlagZ := myBinop.flagZ
+                //    }
+                //  }
+                //  case SprKind.Ids => {
+                //    nextIds := myBinop.main
+                //    io.modMemWordValid.foreach(current => {
+                //      current := False
+                //    })
+                //    //io.aluModMemWordValid.foreach(current => {
+                //    //  current := False
+                //    //})
+                //    //io.modMemWord.foreach(modMemWord => {
+                //    //  modMemWord := modMemWord.getZero
+                //    //})
+                //  }
+                //  case SprKind.Ira => {
+                //    nextIra := myBinop.main
+                //    io.modMemWordValid.foreach(current => {
+                //      current := False
+                //    })
+                //    //io.aluModMemWordValid.foreach(current => {
+                //    //  current := False
+                //    //})
+                //    //io.modMemWord.foreach(modMemWord => {
+                //    //  modMemWord := modMemWord.getZero
+                //    //})
+                //  }
+                //  case SprKind.Ie => {
+                //    nextIe := myBinop.main(0)
+                //    io.modMemWordValid.foreach(current => {
+                //      current := False
+                //    })
+                //    //io.aluModMemWordValid.foreach(current => {
+                //    //  current := False
+                //    //})
+                //    //io.modMemWord.foreach(modMemWord => {
+                //    //  modMemWord := modMemWord.getZero
+                //    //})
+                //  }
+                //  case SprKind.Ity => {
+                //    nextIty := myBinop.main
+                //    io.modMemWordValid.foreach(current => {
+                //      current := False
+                //    })
+                //    //io.aluModMemWordValid.foreach(current => {
+                //    //  current := False
+                //    //})
+                //    //io.modMemWord.foreach(modMemWord => {
+                //    //  modMemWord := modMemWord.getZero
+                //    //})
+                //  }
+                //  case SprKind.Sty => {
+                //    nextSty := myBinop.main
+                //    io.modMemWordValid.foreach(current => {
+                //      current := False
+                //    })
+                //    //io.aluModMemWordValid.foreach(current => {
+                //    //  current := False
+                //    //})
+                //    //io.modMemWord.foreach(modMemWord => {
+                //    //  modMemWord := modMemWord.getZero
+                //    //})
+                //  }
+                //  case SprKind.Hi => {
+                //    nextHi := myBinop.main
+                //    io.modMemWordValid.foreach(current => {
+                //      current := False
+                //    })
+                //    //io.aluModMemWordValid.foreach(current => {
+                //    //  current := False
+                //    //})
+                //    //io.modMemWord.foreach(modMemWord => {
+                //    //  modMemWord := modMemWord.getZero
+                //    //})
+                //  }
+                //  case SprKind.Lo => {
+                //    nextLo := myBinop.main
+                //    io.modMemWordValid.foreach(current => {
+                //      current := False
+                //    })
+                //    //io.aluModMemWordValid.foreach(current => {
+                //    //  current := False
+                //    //})
+                //    //io.modMemWord.foreach(modMemWord => {
+                //    //  modMemWord := modMemWord.getZero
+                //    //})
+                //  }
+                //  case _ => {
+                //    require(
+                //      false,
+                //      s"not yet implemented: ${kind}"
+                //    )
+                //  }
+                //}
+                require(
+                  false,
+                  s"not yet implemented: "
+                  + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                )
+              }
+              case DstKind.HiddenReg(HiddenRegKind.IndexReg) => {
+                //io.modMemWordValid.foreach(current => {
+                //  current := False
+                //})
+                require(
+                  false,
+                  s"not yet implemented: "
+                  + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                )
+              }
+              case _ => {
+                //nextIndexReg := 0x0
+              }
+            }
+            outp.myEx.wrGprWord(0).payload := (
+              if (
+                opInfo.dstArr.find(_ == DstKind.Gpr) != None
+              ) {
+                myBinop.main
+              } else {
+                selRdInpWord(0).getZero
+              }
+            )
+          }
+          case AluOpKind.Sub => {
+            val myBinop = AluOpKind.Sub.binopFunc(
+              cfg=cfg,
+              left=selRdInpWord(0),
+              right=selRdInpWord(1),
+              carry=(
+                if (cfg.myHaveAluFlags) {
+                  require(
+                    false,
+                    s"not yet implemented: "
+                    + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                  )
+                  //io.rFlagC
+                  False
+                } else (
+                  False
+                )
+              ),
+            )(
+              width=cfg.mainWidth
+            )
+            if (opInfo.dstArr(0) == DstKind.Spr(SprKind.AluFlags)) {
+              //nextFlagN := myBinop.flagN
+              //nextFlagV := myBinop.flagV
+              //nextFlagC := myBinop.flagC
+              //nextFlagZ := myBinop.flagZ
+              require(
+                false,
+                s"not yet implemented: "
+                + s"opInfo(${opInfo}) index:${opInfoIdx}"
+              )
+            }
+            outp.myEx.wrGprWord(0).payload := (
+              if (
+                opInfo.dstArr.find(_ == DstKind.Gpr) != None
+              ) {
+                myBinop.main
+              } else {
+                selRdInpWord(0).getZero
+              }
+            )
+            //nextIndexReg := 0x0
+          }
+          case AluOpKind.LcvAlu(aluOp) => {
+            require(
+              false,
+              s"not yet implemented: "
+              + s"opInfo(${opInfo}) index:${opInfoIdx}"
+            )
+          }
+          case op => {
+            val binop = op.binopFunc(
+              cfg=cfg,
+              left=selRdInpWord(0),
+              right=selRdInpWord(1),
+              carry=(
+                if (cfg.myHaveAluFlags) {
+                  require(
+                    false,
+                    s"not yet implemented: "
+                    + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                  )
+                  //io.rFlagC
+                  False
+                } else (
+                  False
+                )
+              ),
+            )(
+              // TODO: support more widths than just
+              // `cfg.mainWidth`
+              width=cfg.mainWidth
+            )
+            if (opInfo.dstArr(0) == DstKind.Spr(SprKind.AluFlags)) {
+              require(
+                false,
+                s"not yet implemented: "
+                + s"opInfo(${opInfo}) index:${opInfoIdx}"
+              )
+              //nextFlagN := binop.flagN
+              //nextFlagV := binop.flagV
+              //nextFlagC := binop.flagC
+              //nextFlagZ := binop.flagZ
+            }
+            outp.myEx.wrGprWord(0).payload := binop.main
+            //nextIndexReg := 0x0
+          }
+        }
+      }
+      case OpSelect.AluShift => {
+        //io.opIsAluShift := True
+        //io.modMemWord.foreach(item => {
+        //  item := 0x0
+        //})
+        //io.aluModMemWordValid.foreach(_ := False)
+        //io.aluOp := LcvAluDel1InpOpEnum.ZERO
+        require(
+          opInfo.cond == CondKind.Always,
+          s"not yet implemented: "
+          + s"opInfo(${opInfo}) index:${opInfoIdx}"
+        )
+        require(
+          opInfo.memAccess == MemAccessKind.NoMemAccess,
+          s"not yet implemented: "
+          + s"opInfo(${opInfo}) index:${opInfoIdx}"
+        )
+        require(
+          opInfo.addrCalc match {
+            case AddrCalcKind.AddReduce() => {
+              true
+            }
+            case _ => {
+              false
+            }
+          },
+          s"not yet implemented: "
+          + s"opInfo(${opInfo}) index:${opInfoIdx}"
+        )
+        opInfo.aluShiftOp.get match {
+          case op => {
+            val binop = op.binopFunc(
+              cfg=cfg,
+              left=selRdInpWord(0),
+              right=selRdInpWord(1),
+              carry=(
+                if (cfg.myHaveAluFlags) {
+                  require(
+                    false,
+                    s"not yet implemented: "
+                    + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                  )
+                  //io.rFlagC
+                  False
+                } else (
+                  False
+                )
+              ),
+            )(
+              // TODO: support more widths than just
+              // `cfg.mainWidth`
+              width=cfg.mainWidth
+            )
+            if (opInfo.dstArr(0) == DstKind.Spr(SprKind.AluFlags)) {
+                require(
+                  false,
+                  s"not yet implemented: "
+                  + s"opInfo(${opInfo}) index:${opInfoIdx}"
+                )
+              //nextFlagN := binop.flagN
+              //nextFlagV := binop.flagV
+              //nextFlagC := binop.flagC
+              //nextFlagZ := binop.flagZ
+            }
+            outp.myEx.wrGprWord(0).payload := binop.main
+          }
+        }
+      }
+      case OpSelect.MultiCycle => {
       }
     }
   }
@@ -1627,6 +2483,90 @@ case class SnowHouseForIpcPipeStageExecute(
         setWrOutpWordMain(
           opInfo=opInfo,
           opInfoIdx=idx,
+        )
+        //io.shiftModMemWord := 0x0
+      }
+    }
+    default {
+    }
+  }
+  switch (
+    myFullHaveInstrCond
+    ## inp.myId.splitOp.jmpBrAlwaysEqNeOp
+  ) {
+    for (
+      ((fullOpInfoIdx, opInfo), idx)
+      <- cfg.jmpBrAlwaysEqNeOpInfoMap.view.zipWithIndex
+    ) {
+      is (
+        idx
+        //new MaskedLiteral(
+        //  value=(
+        //    (1 << idx)
+        //  ),
+        //  careAbout=(
+        //    (1 << idx)
+        //    | ((1 << idx) - 1)
+        //  ),
+        //  width=(
+        //    cfg.jmpBrAlwaysEqNeOpInfoMap.size + 1
+        //  )
+        //)
+      ) {
+        setWrOutpWordMain(
+          opInfo=opInfo,
+          opInfoIdx=idx,
+          //fullOpInfoIdx=Some(fullOpInfoIdx),
+        )
+        //io.shiftModMemWord := 0x0
+      }
+    }
+    default {
+    }
+  }
+
+// >>> for idx in range(size):
+// ...     print(idx, ("-" * (size - idx - 1) + "1" + ("0" * idx)))
+// ...     
+// 0 ---1
+// 1 --10
+// 2 -100
+// 3 1000
+  switch (
+    myFullHaveInstrCond
+    ## inp.myId.splitOp.jmpBrOtherOp
+  ) {
+    for (
+      ((fullOpInfoIdx, opInfo), idx)
+      <- cfg.jmpBrOtherOpInfoMap.view.zipWithIndex
+    ) {
+      val size = cfg.jmpBrOtherOpInfoMap.size
+      is (
+        //idx
+        //new MaskedLiteral(
+        //  value=(
+        //    (1 << inp.myId.splitOp.jmpBrOtherOp.getWidth)
+        //    | (1 << idx)
+        //  ),
+        //  careAbout=(
+        //    (1 << inp.myId.splitOp.jmpBrOtherOp.getWidth)
+        //    | (1 << idx)
+        //    | ((1 << idx) - 1)
+        //  ),
+        //  width=(
+        //    cfg.jmpBrOtherOpInfoMap.size + 1
+        //    + 1 
+        //  )
+        //)
+        MaskedLiteral(
+          "1"
+          + ("-" * (size - idx - 1) + "1" + ("0" * idx))
+        )
+      ) {
+        setWrOutpWordMain(
+          opInfo=opInfo,
+          opInfoIdx=idx,
+          //fullOpInfoIdx=Some(fullOpInfoIdx),
         )
         //io.shiftModMemWord := 0x0
       }
