@@ -11011,7 +11011,6 @@ case class SnowHousePipeStageExecuteSetOutpModMemWord(
                     ) 
                   )
                   if (!cfg.allMainLdstUseGprPlusImm) {
-                    
                     io.dbusHostPayload.addr(
                       io.dbusHostPayload.addr.high
                       downto cfg.mainAddrWidth
