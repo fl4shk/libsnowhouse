@@ -1655,20 +1655,68 @@ case class SnowHouseForIpcPipeStageExecute(
   io.myDbusH2dPushStm.data := myDbusHostPayload.data
   io.myDbusH2dPushStm.isWrite := myDbusHostPayload.accKind.asBits(1)
 
-  io.multiCycleH2dBusVec.zipWithIndex.foreach{
-    case (item, idx) => {
-      item.valid := (
-        myFullHaveInstrCond
-        && outp.myId.splitOp.opIsMultiCycle
-        && (outp.myId.splitOp.multiCycleOpGroup === idx)
-      )
+  if (
+    io.multiCycleH2dBusVec != null
+    && io.multiCycleH2dBusVec.size > 0
+  ) {
+    io.multiCycleH2dBusVec.zipWithIndex.foreach{
+      case (item, idx) => {
+        item.valid := (
+          myFullHaveInstrCond
+          && outp.myId.splitOp.opIsMultiCycle
+          && (outp.myId.splitOp.multiCycleOpGroup === idx)
+        )
+
+        if (outp.myId.splitOp.multiCycleOpKind != null) {
+          for (jdx <- 0 until item.srcVec.size) {
+            item.srcVec(jdx) := 0x0
+
+            switch (
+              outp.myId.splitOp.multiCycleOpKind
+            ) {
+              for (
+                ((group, innerMap), groupIdx)
+                <- cfg.multiCycleOpInfoMap.view.zipWithIndex
+              ) {
+                if (groupIdx == idx) {
+                  for (
+                    ((_, opInfo), kindIdx) <- innerMap.view.zipWithIndex
+                  ) {
+                    is (kindIdx) {
+                      item.srcVec(jdx) := (
+                        mySelRdInpWord(
+                          opInfo=opInfo,
+                          idx=jdx,
+                        )
+                      )
+                    }
+                  }
+                }
+              }
+              default {
+              }
+            }
+          }
+        }
+
+        if (item.kind != null) {
+          item.kind := outp.myId.splitOp.multiCycleOpKind
+        }
+      }
     }
   }
 
   myBubbleCond := (
-    LcvOrR(
+    if (
+      io.multiCycleH2dBusVec != null
+      && io.multiCycleH2dBusVec.size > 0
+    ) (
+      LcvOrR(
+        io.myDbusH2dPushStm.isStall
+        ## Vec(io.multiCycleH2dBusVec.map{_.isStall})
+      )
+    ) else (
       io.myDbusH2dPushStm.isStall
-      ## Vec(io.multiCycleH2dBusVec.map{_.isStall})
     )
   )
 
