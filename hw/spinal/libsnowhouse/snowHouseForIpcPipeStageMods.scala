@@ -1082,14 +1082,24 @@ case class SnowHouseForIpcPipeStageExecute(
     && !inp.bubble
     && !myShouldIgnoreInstr
   )
-  val myFullHaveInstrCond = (
+  val myFullHaveInstrCondUp = (
+    myFullHaveInstrCondMost
+    && up.isReady
+  )
+  val myFullHaveInstrCondDown = (
     myFullHaveInstrCondMost
     && myTempDownIsReady
-    //up.isValid
-    //&& myTempDownIsReady
-    //&& !inp.bubble
-    //&& !myShouldIgnoreInstr
   )
+  //val myFullHaveInstrCond = Vec(
+  //  (
+  //    myFullHaveInstrCondMost
+  //    && up.isReady
+  //  ),
+  //  (
+  //    myFullHaveInstrCondMost
+  //    && myTempDownIsReady
+  //  )
+  //)
 
   val myDbusHostPayload = BusHostPayload(cfg=cfg, isIbus=false)
 
@@ -2464,7 +2474,7 @@ case class SnowHouseForIpcPipeStageExecute(
   }
 
   switch (
-    myFullHaveInstrCond
+    myFullHaveInstrCondUp
     ## inp.myId.splitOp.cpyCpyuiAluNonShiftOp
   ) {
     for (
@@ -2486,7 +2496,7 @@ case class SnowHouseForIpcPipeStageExecute(
     }
   }
   switch (
-    myFullHaveInstrCond
+    myFullHaveInstrCondUp
     ## inp.myId.splitOp.jmpBrAlwaysEqNeOp
   ) {
     for (
@@ -2514,7 +2524,7 @@ case class SnowHouseForIpcPipeStageExecute(
 // 2 -100
 // 3 1000
   switch (
-    myFullHaveInstrCond
+    myFullHaveInstrCondUp
     ## inp.myId.splitOp.jmpBrOtherOp
   ) {
     for (
@@ -2542,7 +2552,7 @@ case class SnowHouseForIpcPipeStageExecute(
   }
 
   io.myDbusH2dPushStm.valid := (
-    myFullHaveInstrCond
+    myFullHaveInstrCondDown
     && outp.myId.splitOp.opIsMemAccess
   )
   io.myDbusH2dPushStm.byteSize := myDbusHostPayload.myLcvDbusByteSize
@@ -2568,7 +2578,7 @@ case class SnowHouseForIpcPipeStageExecute(
     io.multiCycleH2dBusVec.zipWithIndex.foreach{
       case (item, idx) => {
         item.valid := (
-          myFullHaveInstrCond
+          myFullHaveInstrCondDown
           && outp.myId.splitOp.opIsMultiCycle
           && (outp.myId.splitOp.multiCycleOpGroup === idx)
         )
@@ -2659,8 +2669,10 @@ case class SnowHouseForIpcPipeStageExecute(
     History(
       that=temp,
       when=(
-        myFullHaveInstrCondMost
-        && up.isReady
+        // TODO: this may need to be reworked for register renaming?
+        //myFullHaveInstrCondMost
+        //&& up.isReady
+        myFullHaveInstrCondUp
       ),
       length=(
         cfg.optForFmaxPsExFwdSize
