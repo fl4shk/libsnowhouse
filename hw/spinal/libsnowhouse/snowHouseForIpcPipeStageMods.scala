@@ -1249,6 +1249,7 @@ case class SnowHouseForIpcPipeStageExecute(
   //--------
   val io = SnowHouseForIpcPipeStageExecuteIo(cfg=cfg)
   val rTempSetPc = RegInit(cloneOf(io.setPc).getZero)
+  rTempSetPc.dstPc.allowOverride
   //rTempSetPc := rTempSetPc.getZero
 
   // TODO: implement branch prediction
@@ -1510,6 +1511,10 @@ case class SnowHouseForIpcPipeStageExecute(
     ret
   }
 
+  def jmpAddrIdx = (
+    //1
+    0
+  )
   def brCondIdx = (
     if (
       !cfg.optInvertTwoRegCmp
@@ -2953,9 +2958,98 @@ case class SnowHouseForIpcPipeStageExecute(
   //  )
   //)
 
-  //switch (
-  //) {
-  //}
+  switch (
+    myFullHaveInstrCondUp
+    ## inp.myId.splitOp.exSetNextPcKind
+  ) {
+    is (
+      (1 << inp.myId.splitOp.exSetNextPcKind.getBitsWidth)
+      | SnowHousePsExSetNextPcKind.Dont.position
+    ) {
+    }
+    is (
+      (1 << inp.myId.splitOp.exSetNextPcKind.getBitsWidth)
+      | SnowHousePsExSetNextPcKind.PcPlusImm.position
+    ) {
+      def myDstPcRange = (
+        rTempSetPc.dstPc.high
+        downto log2Up(cfg.instrSizeBytes)
+      )
+      rTempSetPc.dstPc := 0x0
+      rTempSetPc.dstPc(myDstPcRange) := (
+        (
+          if (cfg.optShiftRegPcImmAddend) (
+            inp.myRegRead.regPcPlusInstrSize(myDstPcRange)
+            + (
+              inp.myId.imm.last //- cfg.instrSizeBytes
+            )
+          ) else (
+            inp.myIf.myRegPcVec(3)(myDstPcRange)
+              + inp.myId.imm.last(
+                inp.myId.imm.last.high
+                downto log2Up(cfg.instrSizeBytes)
+              )
+              //- 1 // RISC-V stuff here
+          )
+        ).resize(
+          rTempSetPc.dstPc(
+            myDstPcRange
+          ).getWidth
+        )//,
+      )
+    }
+    is (
+      (1 << inp.myId.splitOp.exSetNextPcKind.getBitsWidth)
+      | SnowHousePsExSetNextPcKind.RdMemWord.position
+    ) {
+      rTempSetPc.dstPc := (
+        myRdGprWord(jmpAddrIdx)(
+          cfg.mainAddrWidth - 1 downto 0
+        )
+      )
+    }
+    is (
+      (1 << inp.myId.splitOp.exSetNextPcKind.getBitsWidth)
+      | SnowHousePsExSetNextPcKind.RdMemWordPlusImm.position
+    ) {
+      rTempSetPc.dstPc := (
+        (
+          if (cfg.optShiftRegPcImmAddend)(
+            myRdGprWord(jmpAddrIdx)(
+              cfg.mainAddrWidth - 1
+              downto log2Up(cfg.instrSizeBytes)
+            )
+            + (
+              inp.myId.imm.last
+              //- cfg.instrSizeBytes
+            )
+          ) else (
+            myRdGprWord(jmpAddrIdx)(
+              cfg.mainAddrWidth - 1 downto 0
+            )
+            + (
+              inp.myId.imm.last
+              //- cfg.instrSizeBytes
+            )
+          )
+        )(
+          rTempSetPc.dstPc.bitsRange
+        )
+      )
+    }
+    is (
+      (1 << inp.myId.splitOp.exSetNextPcKind.getBitsWidth)
+      | SnowHousePsExSetNextPcKind.Ira.position
+    ) {
+      // not yet implemented
+    }
+    is (
+      (1 << inp.myId.splitOp.exSetNextPcKind.getBitsWidth)
+      | SnowHousePsExSetNextPcKind.Ids.position
+    ) {
+      // not yet implemented
+    }
+  }
 
   val rPrevInstrWasJmpBr = (
     RegNextWhen(
@@ -2989,7 +3083,7 @@ case class SnowHouseForIpcPipeStageExecute(
     )
     ## rTempSetPc.fire
     ## (
-      // branch mispredict: assumed taken, but was *NOT*!
+      // branch misprediction: assumed taken, but it was *NOT*!
       //rTempSetPc.fire
       //&&
       (
@@ -2998,7 +3092,7 @@ case class SnowHouseForIpcPipeStageExecute(
       )
     )
     ## (
-      // branch mispredict: assumed not taken, but was!
+      // branch misprediction: assumed not taken, but it was!
       //!rTempSetPc.fire
       //&& 
       (
@@ -3008,13 +3102,13 @@ case class SnowHouseForIpcPipeStageExecute(
     )
   ) {
     is (M"111-") {
-      // branch misprediction: we assumed taken, but that was wrong!
+      // branch misprediction: we assumed taken, but it wasn't!
       io.setPc.valid := True
       io.setPc.dstPc := rTempSetPc.dstPc
       myShouldIgnoreInstr := True
     }
     is (M"10-1") {
-      // branch misprediction: we assumed *NOT* taken, but that was wrong!
+      // branch misprediction: we assumed *NOT* taken, but it was!
       io.setPc.valid := True
       io.setPc.dstPc := rPrevRegPcPlusInstrSize
       myShouldIgnoreInstr := True
