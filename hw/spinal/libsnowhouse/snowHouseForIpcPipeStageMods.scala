@@ -911,6 +911,254 @@ case class SnowHouseForIpcPipeStageInstrDecode(
   //--------
 }
 
+case class SnowHouseForIpcRegReadIo(
+  cfg: SnowHouseConfig,
+) extends Bundle {
+  //--------
+  val up = (
+    slave(Stream(
+      SnowHouseForIpcPayload(
+        cfg=cfg,
+        mask=(
+          MyForIpcPipeStageKind.InstrFetch.flag
+          | MyForIpcPipeStageKind.InstrDecode.flag
+        )
+      )
+    ))
+  )
+  val down = (
+    master(Stream(
+      SnowHouseForIpcPayload(
+        cfg=cfg,
+        mask=(
+          MyForIpcPipeStageKind.InstrFetch.flag
+          | MyForIpcPipeStageKind.InstrDecode.flag
+          | MyForIpcPipeStageKind.RegRead.flag
+        )
+      )
+    ))
+  )
+  //--------
+  val setPc = (
+    slave(Flow(
+      SnowHouseForIpcSetPcPayload(cfg=cfg)
+    ))
+  )
+  //--------
+  val myRegFileWrPulse = slave(Flow(
+    PipeSimpleDualPortMemDrivePayload(
+      dataType=UInt(cfg.mainWidth bits),
+      wordCount=cfg.numRenamedGprs,
+    )
+  ))
+  //--------
+}
+
+case class SnowHouseForIpcRegRead(
+  cfg: SnowHouseConfig,
+) extends Component {
+  // NOTE: this pipeline stage is heavily based on my other module called
+  // `WrPulseRdPipeRamSimpleDualPort`, which is found within
+  // `libcheesevoyage`.
+  //--------
+  val io = SnowHouseForIpcRegReadIo(cfg=cfg)
+  val myLinkArr = PipeHelper.mkLinkArr()
+  //--------
+  val myRamArr = Array.fill(cfg.regFileCfg.modRdPortCnt)(
+    RamSimpleDualPort(
+      cfg=RamSimpleDualPortConfig(
+        wordType=UInt(cfg.mainWidth bits),
+        depth=cfg.numRenamedGprs,
+        optWrFwd=true,
+        init=None,
+        initBigInt=Some({
+          val myArr = new ArrayBuffer[BigInt]()
+          myArr ++= Array.fill(
+            //cfg.regFileCfg.wordCountArr(0)
+            cfg.numRenamedGprs
+          )(BigInt(0))
+          myArr
+        }),
+        arrRamStyleAltera=cfg.regFileMemRamStyleAltera,
+        arrRamStyleXilinx=cfg.regFileMemRamStyleXilinx,
+        //arrRwAddrCollisionXilinx=cfg.arrRwAddrCollisionXilinx,
+        doAsyncRead=(
+          //cfg.optRdLatency == 0
+          false
+        )
+      )
+    )
+  )
+  //--------
+  myRamArr.foreach(ram => {
+    ram.io.ramIo.wrEn := (
+      io.myRegFileWrPulse.fire
+    )
+    ram.io.ramIo.wrAddr := (
+      io.myRegFileWrPulse.addr
+    )
+    ram.io.ramIo.wrData := (
+      io.myRegFileWrPulse.data
+    )
+    //--------
+    //ram.io.ramIo.rdEn := False
+    //--------
+    //ram.io.rdEn := True
+    //ram.io.rdAddr := (
+    //  RegNext(ram.io.rdAddr, init=ram.io.rdAddr.getZero)
+    //)
+  })
+
+  case class MainPayload(
+  ) extends Bundle {
+    val most = cloneOf(io.down.payload)
+    val rdMemWord = UInt(cfg.mainWidth bits)
+  }
+
+  val mainPayload = Payload(MainPayload())
+  val outpPayload = MainPayload()
+  outpPayload.allowOverride
+
+  val cFront = CtrlLink()
+  val sFront = StageLink(
+    up=cFront.down,
+    down={
+      val temp = Node()
+      temp.setName("sFront_down")
+      temp
+    }
+  )
+  myLinkArr += cFront
+  myLinkArr += sFront
+
+  cFront.up.driveFrom(io.up)(
+    con=(node, myInpPayload) => {
+      node(mainPayload) := node(mainPayload).getZero
+      node(mainPayload).most.allowOverride
+      node(mainPayload).most.assignSharedFields(myInpPayload)
+
+      //node(mainPayload).most.myRegRead.regPcPlusImm := (
+      //  myInpPayload.myIf.myRegPcVec + 
+      //)
+
+      def myRegPcRange = (
+        node(mainPayload).most.myIf.myRegPcVec.head.high
+        downto log2Up(cfg.instrSizeBytes)
+      )
+
+      val tempRegPcPlusInstrSize = (
+        //UInt(cfg.mainAddrWidth bits)
+        cloneOf(myInpPayload.myIf.myRegPcVec.head)
+      )
+      tempRegPcPlusInstrSize := (
+        myInpPayload.myIf.myRegPcVec.head + cfg.instrSizeBytes
+      )
+      node(mainPayload).most.myRegRead.regPcPlusInstrSize := (
+        myInpPayload.myIf.myRegPcVec.last + cfg.instrSizeBytes
+      )
+
+      if (cfg.optShiftRegPcImmAddend) {
+        node(mainPayload).most.myRegRead.regPcPlusImm(
+          myRegPcRange
+        ) := (
+          (
+            tempRegPcPlusInstrSize(myRegPcRange).asSInt
+            + myInpPayload.myId.imm(1).asSInt
+          ).asUInt.resize(
+            node(mainPayload).most.myRegRead.regPcPlusImm(
+              myRegPcRange
+            ).getWidth
+          )
+        )
+      } else {
+        node(mainPayload).most.myRegRead.regPcPlusImm := (
+          (
+            myInpPayload.myIf.myRegPcVec(2).asSInt
+            + (
+              myInpPayload.myId.imm(2).asSInt
+            )
+          ).asUInt.resize(node(mainPayload).most.myRegRead.regPcPlusImm.getWidth)
+        )
+      }
+    }
+  )
+  val cFrontArea = new cFront.Area {
+    myRamArr.zipWithIndex.foreach{
+      case (ram, idx) => {
+        ram.io.ramIo.rdEn := True
+        ram.io.ramIo.rdAddr := (
+          RegNext(
+            ram.io.ramIo.rdAddr,
+            init=ram.io.ramIo.rdAddr.getZero
+          )
+        )
+        when (down.isReady) {
+          ram.io.ramIo.rdAddr := (
+            //up(mainPayload).myInpPayload.addr
+            up(mainPayload).most.myId.rdGprIdxVec(idx)
+          )
+        }
+      }
+    }
+  }
+  //--------
+  val cBack = (
+    CtrlLink(
+      up=(
+        sFront.down
+        //sMid.down
+      ),
+      down={
+        val temp = Node()
+        temp.setName("cBack_down")
+        temp
+      }
+    )
+  )
+  myLinkArr += cBack
+  val cBackArea = new cBack.Area {
+
+    outpPayload := up(mainPayload)
+    outpPayload.most.myRegRead.allowOverride
+    outpPayload.most.myRegRead.rdGprWord.zipWithIndex.foreach{
+      case (item, idx) => {
+        item := myRamArr(idx).io.ramIo.rdData
+      }
+    }
+    //cfg.setWordFunc(
+    //  //up(outpPayload).myInpPayload.data, //outp,
+    //  outpPayload.myInpPayload.data, //outp,
+    //  up(mainPayload).myInpPayload.data, //node(outpPayload).myInpPayload.data,
+    //  (
+    //    //myFifo.io.pop.payload, //node(outpPayload).rdMemWord,
+    //    //Mux(
+    //    //  outpPayload.fwdValid,
+    //    //  outpPayload.rdMemWord,
+    //    //  myRamArr.io.ramIo.rdData,
+    //    //)
+    //    myRamArr.io.ramIo.rdData
+    //  ),
+    //  up.isFiring,
+    //  io.myExternalInpCond,
+    //  Vec(io.wrPulse),
+    //)
+  }
+
+  val myActualFinalLinkDown: Node = (
+    cBack.down
+  )
+
+  myActualFinalLinkDown.driveTo(io.down)(
+    con=(outp, node) => {
+      outp := outpPayload.most
+    }
+  )
+  //--------
+  Builder(myLinkArr.toSeq)
+  //--------
+}
+
+
 case class SnowHouseForIpcPipeStageExecuteIo(
   cfg: SnowHouseConfig,
 ) extends Bundle {
@@ -985,7 +1233,7 @@ case class SnowHouseForIpcPipeStageExecuteIo(
       SnowHouseForIpcSetPcPayload(cfg=cfg)
     ))
   )
-  //--------
+  //-------- 
 }
 
 case class SnowHouseForIpcPipeStageExecute(
@@ -1000,11 +1248,12 @@ case class SnowHouseForIpcPipeStageExecute(
   )
   //--------
   val io = SnowHouseForIpcPipeStageExecuteIo(cfg=cfg)
-  val myTempSetPc = cloneOf(io.setPc)
-  myTempSetPc := myTempSetPc.getZero
+  val rTempSetPc = RegInit(cloneOf(io.setPc).getZero)
+  //rTempSetPc := rTempSetPc.getZero
 
   // TODO: implement branch prediction
-  io.setPc := myTempSetPc
+  //io.setPc := rTempSetPc
+  io.setPc := io.setPc.getZero
   //--------
   val linkArr = PipeHelper.mkLinkArr()
   val pInp = Payload(cloneOf(io.up.payload))
@@ -1077,18 +1326,19 @@ case class SnowHouseForIpcPipeStageExecute(
     inp.myId.wrGprIsNonZeroVec.head
   )
 
-  val myFullHaveInstrCondMost = (
+  val myFullHaveInstrCondPartial = (
     up.isValid
     && !inp.bubble
-    && !myShouldIgnoreInstr
   )
   val myFullHaveInstrCondUp = (
-    myFullHaveInstrCondMost
+    myFullHaveInstrCondPartial
     && up.isReady
+    && !myShouldIgnoreInstr
   )
   val myFullHaveInstrCondDown = (
-    myFullHaveInstrCondMost
+    myFullHaveInstrCondPartial
     && myTempDownIsReady
+    && !myShouldIgnoreInstr
   )
   //val myFullHaveInstrCond = Vec(
   //  (
@@ -1590,7 +1840,7 @@ case class SnowHouseForIpcPipeStageExecute(
             //nextExSetPcValid(enumExSetPcValidOther) := True
             //io.setPc.valid := True
             //io.setPc.dstPc := 0x0
-            myTempSetPc.valid := True
+            rTempSetPc.valid := True
             //--------
             opInfo.srcArr(0) match {
               case SrcKind.Gpr => {
@@ -1644,7 +1894,7 @@ case class SnowHouseForIpcPipeStageExecute(
             opInfo.cond match {
               case CondKind.Always => {
                 //nextExSetPcValid(enumExSetPcValidOther) := True
-                myTempSetPc.valid := True
+                rTempSetPc.valid := True
                 //myPsExSetPcCmpEq.rValid := (
                 //  False
                 //  //0x0
@@ -1696,7 +1946,7 @@ case class SnowHouseForIpcPipeStageExecute(
                   //  io.rdMemWord(io.brCondIdx(0))
                   //  === io.rdMemWord(io.brCondIdx(1))
                   //)
-                  myTempSetPc.valid := (
+                  rTempSetPc.valid := (
                     myRdGprWord(brCondIdx(0))
                     === myRdGprWord(brCondIdx(1))
                   )
@@ -1726,7 +1976,7 @@ case class SnowHouseForIpcPipeStageExecute(
                   //  io.rdMemWord(io.brCondIdx(0))
                   //  =/= io.rdMemWord(io.brCondIdx(1))
                   //)
-                  myTempSetPc.valid := (
+                  rTempSetPc.valid := (
                     myRdGprWord(brCondIdx(0))
                     =/= myRdGprWord(brCondIdx(1))
                   )
@@ -1802,7 +2052,7 @@ case class SnowHouseForIpcPipeStageExecute(
                   //    //init(False)
                   //  )
                   //}
-                  myTempSetPc.valid := {
+                  rTempSetPc.valid := {
                     (
                       (
                         myRdGprWord(brCondIdx(0))
@@ -1844,7 +2094,7 @@ case class SnowHouseForIpcPipeStageExecute(
                   //  )
                   //}
 
-                  myTempSetPc.valid := {
+                  rTempSetPc.valid := {
                     (
                       (
                         myRdGprWord(brCondIdx(0))
@@ -1884,7 +2134,7 @@ case class SnowHouseForIpcPipeStageExecute(
                   //    )
                   //  )
                   //}
-                  myTempSetPc.valid := {
+                  rTempSetPc.valid := {
                     (
                       (
                         myRdGprWord(brCondIdx(0))
@@ -1923,7 +2173,7 @@ case class SnowHouseForIpcPipeStageExecute(
                   //    )
                   //  )
                   //}
-                  myTempSetPc.valid := {
+                  rTempSetPc.valid := {
                     (
                       (
                         myRdGprWord(brCondIdx(0))
@@ -1962,7 +2212,7 @@ case class SnowHouseForIpcPipeStageExecute(
                   //    )
                   //  )
                   //}
-                  myTempSetPc.valid := {
+                  rTempSetPc.valid := {
                     (
                       (
                         myRdGprWord(brCondIdx(0)).asSInt
@@ -2001,7 +2251,7 @@ case class SnowHouseForIpcPipeStageExecute(
                   //    )
                   //  )
                   //}
-                  myTempSetPc.valid := {
+                  rTempSetPc.valid := {
                     (
                       (
                         myRdGprWord(brCondIdx(0)).asSInt
@@ -2040,7 +2290,7 @@ case class SnowHouseForIpcPipeStageExecute(
                   //    )
                   //  )
                   //}
-                  myTempSetPc.valid := {
+                  rTempSetPc.valid := {
                     (
                       myRdGprWord(brCondIdx(0)).asSInt
                       > myRdGprWord(brCondIdx(1)).asSInt
@@ -2077,7 +2327,7 @@ case class SnowHouseForIpcPipeStageExecute(
                   //    )
                   //  )
                   //}
-                  myTempSetPc.valid := {
+                  rTempSetPc.valid := {
                     (
                       (
                         myRdGprWord(brCondIdx(0)).asSInt
@@ -2096,7 +2346,7 @@ case class SnowHouseForIpcPipeStageExecute(
                 //nextExSetPcValid(enumExSetPcValidOther) := (
                 //  (io.rdMemWord(io.brCondIdx(0)) === 0)
                 //)
-                myTempSetPc.valid := (
+                rTempSetPc.valid := (
                   (myRdGprWord(brCondIdx(0)) === 0)
                 )
               }
@@ -2109,7 +2359,7 @@ case class SnowHouseForIpcPipeStageExecute(
                 //nextExSetPcValid(enumExSetPcValidOther) := (
                 //  (io.rdMemWord(io.brCondIdx(0)) =/= 0)
                 //)
-                myTempSetPc.valid := (
+                rTempSetPc.valid := (
                   (myRdGprWord(brCondIdx(0)) =/= 0)
                 )
               }
@@ -2636,18 +2886,18 @@ case class SnowHouseForIpcPipeStageExecute(
     )
   )
 
-  when (io.setPc.fire) {
-    myShouldIgnoreInstr := True
-  }
+  //when (io.setPc.fire) {
+  //  myShouldIgnoreInstr := True
+  //}
 
-  when (
-    up.isValid
-    && myTempDownIsReady
-    && RegNext(myShouldIgnoreInstr, init=False)
-    && inp.myIf.regPcSetItCnt.lsb
-  ) {
-    myShouldIgnoreInstr := False
-  }
+  //when (
+  //  up.isValid
+  //  && myTempDownIsReady
+  //  && RegNext(myShouldIgnoreInstr, init=False)
+  //  && inp.myIf.regPcSetItCnt.lsb
+  //) {
+  //  myShouldIgnoreInstr := False
+  //}
   //--------
   cLink.duplicateWhen(myBubbleCond)
 
@@ -2693,6 +2943,93 @@ case class SnowHouseForIpcPipeStageExecute(
         }
       }
     }
+  }
+  //--------
+  //val rPrevExSetNextPcKind = (
+  //  RegInit(
+  //    Flow(
+  //      cloneOf(inp.myId.splitOp.exSetNextPcKind)
+  //    ).getZero
+  //  )
+  //)
+
+  //switch (
+  //) {
+  //}
+
+  val rPrevInstrWasJmpBr = (
+    RegNextWhen(
+      (
+        inp.myId.splitOp.exSetNextPcKind
+        =/= SnowHousePsExSetNextPcKind.Dont
+      ),
+      cond=myFullHaveInstrCondUp,
+      init=False
+    )
+  )
+  val rPrevRegPc = (
+    RegNextWhen(
+      inp.myIf.myRegPcVec(1),
+      cond=myFullHaveInstrCondUp,
+      init=inp.myRegRead.regPcPlusInstrSize.getZero
+    )
+  )
+  val rPrevRegPcPlusInstrSize = (
+    RegNextWhen(
+      inp.myRegRead.regPcPlusInstrSize,
+      cond=myFullHaveInstrCondUp,
+      init=inp.myRegRead.regPcPlusInstrSize.getZero
+    )
+  )
+
+  switch (
+    (
+      myFullHaveInstrCondPartial
+      && rPrevInstrWasJmpBr
+    )
+    ## rTempSetPc.fire
+    ## (
+      // branch mispredict: assumed taken, but was *NOT*!
+      //rTempSetPc.fire
+      //&&
+      (
+        inp.myIf.myRegPcVec.head
+        =/= rTempSetPc.dstPc
+      )
+    )
+    ## (
+      // branch mispredict: assumed not taken, but was!
+      //!rTempSetPc.fire
+      //&& 
+      (
+        inp.myIf.myRegPcVec.last
+        =/= rPrevRegPcPlusInstrSize
+      )
+    )
+  ) {
+    is (M"111-") {
+      // branch misprediction: we assumed taken, but that was wrong!
+      io.setPc.valid := True
+      io.setPc.dstPc := rTempSetPc.dstPc
+      myShouldIgnoreInstr := True
+    }
+    is (M"10-1") {
+      // branch misprediction: we assumed *NOT* taken, but that was wrong!
+      io.setPc.valid := True
+      io.setPc.dstPc := rPrevRegPcPlusInstrSize
+      myShouldIgnoreInstr := True
+    }
+    default {
+    }
+  }
+
+  when (
+    up.isValid
+    && myTempDownIsReady
+    && RegNext(myShouldIgnoreInstr, init=False)
+    && inp.myIf.regPcSetItCnt.lsb
+  ) {
+    myShouldIgnoreInstr := False
   }
   //--------
   cLink.up.driveFrom(io.up)(
